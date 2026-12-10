@@ -3,17 +3,14 @@ name: Build patched Messenger APK
 on:
   workflow_dispatch:
     inputs:
-      base_apk_release_tag:
-        description: "Tag of the GitHub release that holds the base Messenger APK asset"
-        required: true
-        default: "base-apk"
-      base_apk_asset_name:
-        description: "Exact asset file name of the base Messenger APK on that release"
-        required: true
       mpp_path:
         description: "Path (in-repo) to the patch bundle to apply"
         required: true
         default: "bundled/patches-0_32_0.mpp"
+      base_apk_parts_dir:
+        description: "Directory holding the split base-apk chunks + checksum.sha256.txt"
+        required: true
+        default: "fixtures/base-apk.parts"
 
 jobs:
   patch:
@@ -33,14 +30,13 @@ jobs:
           curl -fL -o morphe-desktop.jar \
             "https://github.com/MorpheApp/morphe-desktop/releases/download/v2.6.3/morphe-desktop-2.6.3-all.jar"
 
-      - name: Download base Messenger APK from release asset
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Reassemble base Messenger APK from committed chunks
         run: |
-          gh release download "${{ inputs.base_apk_release_tag }}" \
-            --repo "${{ github.repository }}" \
-            --pattern "${{ inputs.base_apk_asset_name }}" \
-            --output base.apk
+          cd "${{ inputs.base_apk_parts_dir }}"
+          name=$(grep -o '[^ ]*\.apk$' checksum.sha256.txt)
+          cat $(ls *.apk.part.* | sort) > "$name"
+          sha256sum -c checksum.sha256.txt
+          mv "$name" "$GITHUB_WORKSPACE/base.apk"
 
       - name: Apply patches
         run: |

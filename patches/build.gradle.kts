@@ -1,0 +1,256 @@
+import java.io.ByteArrayOutputStream
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.spec.EdECPrivateKeySpec
+import java.security.spec.NamedParameterSpec
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import org.apache.tools.ant.filters.FixCrLfFilter
+import org.gradle.jvm.tasks.Jar
+
+group = "com.sysadmindoc.hushmessenger"
+
+patches {
+    about {
+        name = "HushMessenger"
+        description = "Messenger patches with exact-version compatibility checks."
+        source = "https://github.com/SysAdminDoc/HushMessenger"
+        author = "SysAdminDoc"
+        contact = "https://github.com/SysAdminDoc/HushMessenger/issues"
+        website = "https://github.com/SysAdminDoc/HushMessenger"
+        license = "GPLv3"
+    }
+}
+
+dependencies {
+    testImplementation(kotlin("test-junit5"))
+    testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
+    // JSON for local tooling and tests only. Patcher 2.7.0 stopped shipping kotlinx-serialization, so this is the one
+    // copy; 1.13.0 is the newest release and the one patcher 2.6.0 brought, which the tests ran on until then.
+    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    // CatalogTool writes each option's KType, which reads "kotlin.Int (Kotlin reflection is not available)" without
+    // kotlin-reflect. Patcher 2.7.0 stopped bringing it, so the tools get it here and the bundle stays without it.
+    // 2.4.21 is the Kotlin the app.morphe.patches settings plugin brings; move it with the plugin's kotlin-gradle-plugin.
+    testRuntimeOnly("org.jetbrains.kotlin:kotlin-reflect:2.4.21")
+}
+
+val nativeFixtureRoot = providers.environmentVariable("HUSH_NATIVE_FIXTURES").getOrElse("")
+val requireNativeFixtures = tasks.register("requireNativeFixtures") {
+    group = "verification"
+    description = "Require private stock inputs for the complete compatibility gate."
+    doLast {
+        require(nativeFixtureRoot.isNotBlank() && file(nativeFixtureRoot).isDirectory) {
+            "Set HUSH_NATIVE_FIXTURES to the exact stock APK directory before running :patches:check. Use :patches:test for unit-only work."
+        }
+    }
+}
+
+tasks.test {
+    useJUnitPlatform()
+    // The native replay holds one stock APK's dex files at a time, which outgrows the 512 MB default on 582.
+    maxHeapSize = "2g"
+    jvmArgs("-XX:ActiveProcessorCount=2")
+    mustRunAfter(requireNativeFixtures)
+    inputs.property("nativeFixtureRoot", nativeFixtureRoot)
+    if (nativeFixtureRoot.isNotBlank()) inputs.files(fileTree(nativeFixtureRoot) { include("*.apk") })
+        .withPropertyName("nativeApks").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file("scripts/profiles")).withPropertyName("stockProfiles")
+    inputs.files(rootProject.files("README.md", "patches-bundle.json", "scripts/CompatReport.java"))
+        .withPropertyName("compatibilitySources")
+    inputs.dir(rootProject.file("scripts/compat")).withPropertyName("compatReportSources")
+}
+
+tasks.named<Jar>("jar") {
+    manifest.attributes["Timestamp"] = providers.gradleProperty("bundleTimestampMillis").get()
+    from(listOf(rootProject.file("LICENSE"), rootProject.file("NOTICE"))) {
+        into("META-INF")
+        // Git writes LF or CRLF depending on the checkout; the bundle bytes must not.
+        filter(mapOf("eol" to FixCrLfFilter.CrLf.newInstance("lf")), FixCrLfFilter::class.java)
+    }
+}
+
+// MorpheSig1, the bundle signature morphe-patcher 2.1 checks and Morphe Manager 2.3 pins per source:
+// Ed25519 over "MorpheSig1" and the SHA-256 of the archive with an empty comment, stored in the zip
+// comment as "MorpheSig1 <public key> <signature>". scripts/bundle_signature.py checks it the same
+// way. MORPHE_SIGNING_KEY is the Base64 private key, as the Morphe patches plugin 2.1 reads it, and
+// release.ps1 sets it. Without it the bundle stays unsigned, which only a release refuses. The
+// plugin signs the archive from the same variable (or a morphe-signing.key file) inside its own
+// action; the doLast below strips whatever comment that left and signs again, so the result only
+// ever carries this key's signature.
+fun signBundle(bundle: File, privateKey: String?, publicKey: String) {
+    val bytes = bundle.readBytes()
+    // The end of central directory record is the last one whose comment reaches the end.
+    fun length(at: Int) = (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8)
+    val end = (bytes.size - 22 downTo maxOf(0, bytes.size - 22 - 0xFFFF)).firstOrNull {
+        bytes[it] == 0x50.toByte() && bytes[it + 1] == 0x4b.toByte() && bytes[it + 2] == 5.toByte() &&
+            bytes[it + 3] == 6.toByte() && length(it + 20) == bytes.size - it - 22
+    } ?: throw GradleException("$bundle is not a zip archive")
+    // A rerun of buildAndroid rewrites the archive, so an earlier signature no longer applies.
+    val unsigned = bytes.copyOf(end + 22).also { it[end + 20] = 0; it[end + 21] = 0 }
+    if (privateKey.isNullOrBlank()) {
+        if (unsigned.size != bytes.size) bundle.writeBytes(unsigned)
+        return
+    }
+    val message = "MorpheSig1".toByteArray(Charsets.US_ASCII) + MessageDigest.getInstance("SHA-256").digest(unsigned)
+    val keys = KeyFactory.getInstance("Ed25519")
+    val signature = Signature.getInstance("Ed25519").run {
+        initSign(keys.generatePrivate(EdECPrivateKeySpec(NamedParameterSpec.ED25519, Base64.getDecoder().decode(privateKey.trim()))))
+        update(message)
+        sign()
+    }
+    // A raw Ed25519 public key behind its fixed X.509 prefix.
+    val x509 = byteArrayOf(0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00) +
+        Base64.getDecoder().decode(publicKey)
+    val matches = Signature.getInstance("Ed25519").run {
+        initVerify(keys.generatePublic(X509EncodedKeySpec(x509)))
+        update(message)
+        verify(signature)
+    }
+    if (!matches) throw GradleException("MORPHE_SIGNING_KEY is not the key morphe-signing.pub publishes")
+    val comment = "MorpheSig1 $publicKey ${Base64.getEncoder().encodeToString(signature)}".toByteArray(Charsets.US_ASCII)
+    unsigned[end + 20] = (comment.size and 0xFF).toByte()
+    unsigned[end + 21] = (comment.size shr 8).toByte()
+    bundle.writeBytes(unsigned + comment)
+}
+
+// The Morphe patches plugin 2.2.0 adds META-INF/morphe/patch-classes to the finished jar stamped with the clock, after
+// Gradle wrote every other entry at its one fixed time, so two builds of one commit came out different and a release's
+// rebuild no longer matched the checksum README.md pins. Every entry gets the manifest entry's time again. The entries
+// are written out anew, since the zip API can't copy compressed bytes across; nothing here reads a clock, so two runs
+// give the same bytes.
+fun pinEntryTimes(bundle: File) {
+    val entries = ZipFile(bundle).use { zip ->
+        zip.entries().toList().map { it to zip.getInputStream(it).use { input -> input.readBytes() } }
+    }
+    val stamp = entries.firstOrNull { it.first.name == "META-INF/MANIFEST.MF" }?.first?.time
+        ?: throw GradleException("$bundle has no META-INF/MANIFEST.MF")
+    val rebuilt = ByteArrayOutputStream()
+    ZipOutputStream(rebuilt).use { out ->
+        for ((old, bytes) in entries) {
+            val entry = ZipEntry(old.name)
+            entry.time = stamp
+            entry.method = old.method
+            if (old.method == ZipEntry.STORED) {
+                entry.size = bytes.size.toLong()
+                entry.compressedSize = bytes.size.toLong()
+                entry.crc = CRC32().apply { update(bytes) }.value
+            }
+            out.putNextEntry(entry)
+            out.write(bytes)
+            out.closeEntry()
+        }
+    }
+    bundle.writeBytes(rebuilt.toByteArray())
+}
+
+tasks.named("buildAndroid") {
+    val bundle = tasks.named<Jar>("jar").flatMap { it.archiveFile }
+    val privateKey = providers.environmentVariable("MORPHE_SIGNING_KEY")
+    val publicKey = rootProject.file("morphe-signing.pub")
+    // After the plugin's own action, which writes classes.dex into the archive.
+    doLast {
+        pinEntryTimes(bundle.get().asFile)
+        signBundle(bundle.get().asFile, privateKey.orNull, publicKey.readText().trim())
+    }
+}
+
+dependencyLocking {
+    lockAllConfigurations()
+}
+
+// The patcher and the Android build tools ask for Bouncy Castle 1.77 and 1.80.2 in this graph.
+// See gradle/libs.versions.toml for the advisories and why the pinned release.
+val safeBouncyCastleVersion = libs.versions.bouncycastle.get()
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.bouncycastle") useVersion(safeBouncyCastleVersion)
+    }
+}
+
+for ((taskName, mode) in mapOf("generatePatchCatalog" to "generate", "checkPatchCatalog" to "check")) {
+    tasks.register<JavaExec>(taskName) {
+        group = "verification"
+        description = "$mode the public catalog against the built Android patch bundle."
+        dependsOn("buildAndroid", "testClasses")
+        // Exclude main output: the loader must read the MPP, never stale loose classes.
+        classpath = sourceSets["test"].output + configurations["testRuntimeClasspath"]
+        mainClass.set("app.hushmessenger.tools.CatalogTool")
+        args(mode, tasks.named<Jar>("jar").get().archiveFile.get().asFile.absolutePath, rootDir.absolutePath)
+    }
+}
+
+tasks.check { dependsOn("checkPatchCatalog", requireNativeFixtures) }
+
+for (taskName in listOf("checkFrozenPatchCatalog", "checkRebuiltApk")) tasks.register<JavaExec>(taskName) {
+    group = "verification"
+    description = "Check a frozen bundle without running any bundle producer."
+    // Materialize plain paths. Kotlin's test compilation graph also depends on jar.
+    // The required preceding test run supplies these classes; validation must never rebuild them.
+    val toolClasses = sourceSets["test"].output.classesDirs.files
+    mustRunAfter("compileTestKotlin", "compileTestJava")
+    classpath = files(toolClasses, configurations["testRuntimeClasspath"].files)
+    doFirst {
+        val compiled = toolClasses.map { it.resolve("app/hushmessenger/tools/CatalogTool.class") }.firstOrNull { it.isFile }
+        require(compiled != null && compiled.lastModified() >= file("src/test/kotlin/app/hushmessenger/tools/CatalogTool.kt").lastModified()) {
+            "Run :patches:test before validating a frozen bundle. The catalog tool is missing or stale."
+        }
+    }
+    mainClass.set("app.hushmessenger.tools.CatalogTool")
+    maxHeapSize = "1024m"
+    jvmArgs("-XX:ActiveProcessorCount=2")
+    if (taskName == "checkRebuiltApk") {
+        description = "Parse a rebuilt APK without running any bundle producer."
+        args("apk", providers.gradleProperty("validationApk").getOrElse(""),
+            providers.gradleProperty("validationAapt2").getOrElse(""))
+    } else {
+        args("check", providers.gradleProperty("validationBundle").getOrElse(""), rootDir.absolutePath,
+            providers.gradleProperty("validationEvidence").getOrElse(""))
+    }
+}
+
+tasks.register<JavaExec>("scanDex") {
+    group = "verification"
+    description = "Scan a stock Messenger APK for hookable method anchors."
+    dependsOn("testClasses")
+    classpath = sourceSets["test"].output + configurations["testRuntimeClasspath"]
+    mainClass.set("app.hushmessenger.tools.DexScanner")
+    val apkPath = providers.gradleProperty("apkPath").orNull
+    val feature = providers.gradleProperty("feature").orNull ?: "all"
+    args(listOfNotNull(apkPath, feature))
+}
+
+tasks.register<JavaExec>("inspectDex") {
+    group = "verification"
+    description = "Deep-inspect specific classes/methods in a stock Messenger APK."
+    dependsOn("testClasses")
+    classpath = sourceSets["test"].output + configurations["testRuntimeClasspath"]
+    mainClass.set("app.hushmessenger.tools.DexInspector")
+    val apkPath = providers.gradleProperty("apkPath").orNull
+    val target = providers.gradleProperty("target").orNull ?: "all"
+    args(listOfNotNull(apkPath, target))
+}
+
+tasks.register<JavaExec>("benchmarkWifiIdentity") {
+    group = "verification"
+    description = "Compare Wi-Fi finder time, allocation and heap peaks on one exact stock APK."
+    dependsOn("testClasses")
+    classpath = sourceSets["test"].output + sourceSets["main"].output + configurations["testRuntimeClasspath"]
+    mainClass.set("app.hushmessenger.patches.controls.WifiIdentityBenchmark")
+    maxHeapSize = "2g"
+    jvmArgs("-XX:ActiveProcessorCount=2")
+    args(providers.gradleProperty("apkPath").getOrElse(""))
+    workingDir(projectDir)
+}
+
+tasks.register<Exec>("verifyReleaseMetadata") {
+    group = "verification"
+    description = "Check the bundle hash and all public release versions before publication."
+    dependsOn("checkPatchCatalog")
+    workingDir(rootDir)
+    commandLine("python", "scripts/check_release.py")
+}

@@ -10,6 +10,7 @@ import java.util.Map;
  * so the chosen length rides in the note's own text as a short invisible marker at its end: an invisible separator
  * followed by one zero-width code character. A viewer who also runs this patch reads the marker back, drops it from the
  * text and plays that length. Everyone else hears the stock 30 seconds, and what they see of the marker is nothing.
+ * The switch only decides what a person's own posts ask for: any running copy of the patch plays a note's asked length.
  *
  * The viewer stops a note's song with a timer whose delay is the clip length its screen component is built with, so
  * that component's length is what this class replaces; the player's own length argument is only used for clips with a
@@ -149,7 +150,7 @@ public final class MusicNoteLength {
     /** Called from Messenger's code as a viewer screen is built for a received note: keeps the length its text asks for. */
     public static void remember(Object note) {
         try {
-            if (!Settings.musicNoteLength() || note == null) return;
+            if (!Settings.running() || note == null) return;
             String song = field(note, NOTE_SONG_FIELD);
             if (song == null || song.isEmpty()) return;
             int length = lengthOf(field(note, NOTE_TEXT_FIELD), 0);
@@ -167,7 +168,7 @@ public final class MusicNoteLength {
      */
     public static long lengthOfCard(Object card) {
         try {
-            if (!Settings.musicNoteLength() || card == null) return STOCK_MS;
+            if (!Settings.running() || card == null) return STOCK_MS;
             String song = field(card, CARD_SONG_FIELD);
             if (song == null || song.isEmpty()) return STOCK_MS;
             Integer asked = lengths.get(song);
@@ -193,7 +194,7 @@ public final class MusicNoteLength {
 
     private static int screenLength(Object screen) {
         try {
-            if (!Settings.musicNoteLength() || screen == null) return STOCK_MS;
+            if (!Settings.running() || screen == null) return STOCK_MS;
             for (Field field : screen.getClass().getDeclaredFields()) {
                 if (!NOTE_CLASS.equals(field.getType().getName())) continue;
                 field.setAccessible(true);
@@ -210,7 +211,7 @@ public final class MusicNoteLength {
     /** Called from Messenger's code as a clip is built: how long it plays, which is [stock] unless this song's note asked more. */
     public static int lengthFor(String song, int stock) {
         try {
-            if (!Settings.musicNoteLength() || song == null) return stock;
+            if (!Settings.running() || song == null) return stock;
             Integer asked = lengths.get(song);
             return asked == null ? stock : asked;
         } catch (RuntimeException | LinkageError error) {

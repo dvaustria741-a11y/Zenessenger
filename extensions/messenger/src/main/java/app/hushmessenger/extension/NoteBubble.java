@@ -11,6 +11,8 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -19,11 +21,16 @@ import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -46,6 +53,8 @@ public final class NoteBubble {
     static final String DIRECTION = "note_bubble_direction";
     static final String TEXT = "note_bubble_text";
     static final String ANIMATE = "note_bubble_animate";
+    /** What the last post did with the bubble, in words: shown in the editor so a note without a bubble says why. */
+    static final String LAST_POST = "note_bubble_last_post";
 
     private static final String PRESENTATION_CLASS = "com.facebook.presence.note.presentation.models.NotePresentation";
     private static final String STYLE_CLASS = "com.facebook.presence.note.presentation.models.NoteBubbleStyle";
@@ -89,16 +98,56 @@ public final class NoteBubble {
         try {
             if (model == null || !Settings.noteBubble()) return;
             int[] colors = savedColors();
-            if (colors == null) return;
+            if (colors == null) {
+                failed("no colors are saved, open the bubble editor and tap Save");
+                return;
+            }
             Field slot = fieldOfType(model.getClass(), PRESENTATION_CLASS);
-            if (slot == null) return;
+            if (slot == null) {
+                failed("the note model " + model.getClass().getSimpleName() + " has no NotePresentation field; its fields are "
+                    + fieldTypes(model.getClass()));
+                return;
+            }
             ClassLoader loader = model.getClass().getClassLoader();
             Object style = newStyle(loader, colors);
             Object current = slot.get(model);
             slot.set(model, withStyle(loader, current, style));
+            record("Attached to the last note: " + NoteBubbleStyle.formatColors(colors) + " at " + now());
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            failed("could not build it (" + error.getClass().getSimpleName() + ")");
             Settings.hookFailed(KEY, "Can't set the note bubble", error);
         }
+    }
+
+    private static String now() {
+        return new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date());
+    }
+
+    private static void record(String text) {
+        SharedPreferences prefs = prefs();
+        if (prefs != null) prefs.edit().putString(LAST_POST, text).apply();
+    }
+
+    /** Records why a post went out without the bubble and says so on screen: this runs on a coroutine thread, so the toast hops to the main one. */
+    private static void failed(String why) {
+        record("Not attached at " + now() + ": " + why);
+        Context context = Settings.appContext;
+        if (context == null) return;
+        String shown = "Note bubble not attached: " + (why.length() > 140 ? why.substring(0, 140) : why);
+        new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(context, shown, Toast.LENGTH_LONG).show());
+    }
+
+    private static String fieldTypes(Class<?> owner) {
+        StringBuilder out = new StringBuilder();
+        int shown = 0;
+        for (Class<?> type = owner; type != null && type != Object.class && shown < 12; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || shown >= 12) continue;
+                if (shown++ > 0) out.append(", ");
+                out.append(field.getType().getSimpleName());
+            }
+        }
+        return out.length() == 0 ? "none" : out.toString();
     }
 
     private static Object newStyle(ClassLoader loader, int[] colors) throws ReflectiveOperationException {
@@ -124,7 +173,12 @@ public final class NoteBubble {
         Class<?>[] params = constructor.getParameterTypes();
         Object[] args = new Object[params.length];
         args[0] = style;
-        for (int i = 1; current != null && i < params.length; i++) {
+        for (int i = 1; i < params.length; i++) {
+            if (current == null) {
+                // A note with no presentation yet: a primitive parameter can't take null, so it gets its zero value.
+                args[i] = params[i].isPrimitive() ? Array.get(Array.newInstance(params[i], 1), 0) : null;
+                continue;
+            }
             Field field = type.getDeclaredField("A0" + i);
             if (field.getType() != params[i]) throw new NoSuchFieldException("A0" + i + " is not " + params[i].getName());
             field.setAccessible(true);
@@ -134,10 +188,12 @@ public final class NoteBubble {
     }
 
     private static Field fieldOfType(Class<?> owner, String typeName) {
-        for (Field field : owner.getDeclaredFields()) {
-            if (field.getType().getName().equals(typeName)) {
-                field.setAccessible(true);
-                return field;
+        for (Class<?> type = owner; type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers()) && field.getType().getName().equals(typeName)) {
+                    field.setAccessible(true);
+                    return field;
+                }
             }
         }
         return null;

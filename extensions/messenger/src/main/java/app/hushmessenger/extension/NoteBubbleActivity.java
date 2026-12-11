@@ -134,6 +134,9 @@ public final class NoteBubbleActivity extends Activity {
 
         preview = new PreviewView(this);
         content.addView(preview, new LinearLayout.LayoutParams(-1, dp(190)));
+        SharedPreferences status = Settings.preferences;
+        TextView lastPost = label(status == null ? "" : status.getString(NoteBubble.LAST_POST, "No note has been posted with a bubble yet."), 12, MUTED, false);
+        content.addView(lastPost, row(4));
 
         Switch use = new Switch(this);
         use.setText("Use my bubble on new notes");

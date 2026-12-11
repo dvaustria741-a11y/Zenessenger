@@ -290,6 +290,7 @@ internal val PROFILE_347617503 = ControlProfile(
             "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment\$createNote\$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;",
             "LX/LoB;->render(LX/2Gk;)LX/1Jx;",
             "LX/Ltw;->render(LX/2Gk;)LX/1Jx;",
+            "LX/L9f;->invoke()Ljava/lang/Object;",
         ),
         "nearby_scans" to setOf(
             "LX/34A;->A03(Z)Ljava/util/ArrayList;",

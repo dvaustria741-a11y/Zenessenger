@@ -12,6 +12,8 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import org.w3c.dom.Document
+import org.w3c.dom.Element
 
 /**
  * Note bubble. Three hooks. Two sit at the very start of a stock method:
@@ -116,4 +118,18 @@ internal fun MutableMethod.injectNoteBubble() {
     }
     if (isNoteScreenCreated()) addInstructions(0, "invoke-static/range {p1 .. p1}, $BUBBLE_SCREEN_CALL")
     else addInstructions(0, "invoke-static/range {p0 .. p0}, $BUBBLE_DRAW_CALL")
+}
+
+internal const val NOTE_BUBBLE_ACTIVITY = "app.hushmessenger.extension.NoteBubbleActivity"
+
+/** Declares the editor screen: Messenger's manifest is the one that ships, so a screen the extension adds has to be named here. */
+internal fun Document.addNoteBubbleActivity() {
+    val application = getElementsByTagName("application").item(0) as? Element
+        ?: throw PatchException("Messenger controls: expected one application")
+    application.appendChild(createElement("activity").also { screen ->
+        listOf("name" to NOTE_BUBBLE_ACTIVITY, "exported" to "false", "excludeFromRecents" to "true",
+            "configChanges" to "orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden",
+            "windowSoftInputMode" to "adjustResize")
+            .forEach { (name, value) -> screen.setAttribute("android:$name", value) }
+    })
 }

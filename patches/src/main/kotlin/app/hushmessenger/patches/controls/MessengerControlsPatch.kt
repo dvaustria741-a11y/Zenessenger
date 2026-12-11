@@ -809,7 +809,8 @@ val longerNotesPatch = controlPatch("longer_notes", "Write longer notes",
     "Type more than 60 characters in a note.", "Inbox", LONGER_NOTES)
 @Suppress("unused")
 val noteBubblePatch = controlPatch("note_bubble", "Note bubble",
-    "Gives your notes a custom bubble: your own gradient colors, direction, text color and an animated look for people who also have this patch, with an editor on the New note screen.", "Inbox", NOTE_BUBBLE)
+    "Gives your notes a custom bubble: your own gradient colors, direction, text color and an animated look for people who also have this patch, with an editor on the New note screen.", "Inbox", NOTE_BUBBLE,
+    manifest = { addNoteBubbleActivity() })
 @Suppress("unused")
 val hideMarkReadPatch = controlPatch("mark_read_action", "Hide Mark as read", "Hides Mark as read in the menu you get when you press and hold a chat in your chat list, so you can't mark a chat read by accident. Mark as unread stays.", "Chat menu")
 @Suppress("unused")

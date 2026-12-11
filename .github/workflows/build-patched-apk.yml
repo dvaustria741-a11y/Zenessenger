@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       mpp_path:
-        description: "Path (in-repo) to the patch bundle to apply"
+        description: "Patch bundle to apply. 'build' compiles one from this commit's source. Or an in-repo path such as bundled/patches-0_32_0.mpp (a frozen bundle that has none of the changes made since it was imported)"
         required: true
-        default: "bundled/patches-0_32_0.mpp"
+        default: "build"
       base_apk_release_tag:
         description: "Tag of the GitHub release that holds the base Messenger APK asset"
         required: true
@@ -28,6 +28,30 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+
+      - name: Set up Gradle
+        if: ${{ inputs.mpp_path == 'build' }}
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build patch bundle from this commit's source
+        if: ${{ inputs.mpp_path == 'build' }}
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :patches:buildAndroid --no-daemon --no-configuration-cache
+          set -- patches/build/libs/*.mpp
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+            echo "::error::Expected exactly one .mpp in patches/build/libs"
+            ls -l patches/build/libs || true
+            exit 1
+          fi
+          echo "MPP_PATH=$1" >> "$GITHUB_ENV"
+
+      - name: Use the bundle that is in the repo
+        if: ${{ inputs.mpp_path != 'build' }}
+        run: echo "MPP_PATH=${{ inputs.mpp_path }}" >> "$GITHUB_ENV"
 
       - name: Download morphe-desktop CLI (pinned v2.6.3)
         run: |
@@ -58,7 +82,7 @@ jobs:
           KS_PASS: ${{ secrets.MORPHE_KEYSTORE_PASSWORD }}
         run: |
           java -jar morphe-desktop.jar patch \
-            -p "${{ inputs.mpp_path }}" \
+            -p "$MPP_PATH" \
             --keystore "$RUNNER_TEMP/signing.keystore" \
             --keystore-password "$KS_PASS" \
             --keystore-entry-password "$KS_PASS" \
@@ -73,4 +97,5 @@ jobs:
           path: |
             messenger-patched.apk
             patch-result.json
+            patches/build/libs/*.mpp
           retention-days: 14

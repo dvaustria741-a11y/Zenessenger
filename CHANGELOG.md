@@ -15,6 +15,7 @@
 
 ### Changed and fixed
 
+- `Music note length` ends a received note's song at the length it asks for now. Messenger pauses a note's song with a timer set when the note's screen is built, and only the player's length argument had been changed, so a 60 second note was still cut off at 30. The player's argument is not used on that path at all. The build workflow also compiles the patch bundle from the commit's source now (`mpp_path` is `build` by default). Before, it applied a bundle that was frozen before this switch existed, so the switch and its hooks were not in the patched app.
 - The message log's `Unsent` filter shows from the start now. It used to turn up only after something had been unsent, so it looked like it was missing. Refs #272.
 - `See-through tab bar` on Frosted really blurs the chats behind the floating tab bar now, on Android 12 and newer. Before, Frosted was only the most solid of the four levels. Refs #277.
 - The `Facebook package to open` option of `Clone install under another package name` gives HushFacebook's clone (com.facebook.katana.hush) as its example now. The old example didn't match it. Refs #283.

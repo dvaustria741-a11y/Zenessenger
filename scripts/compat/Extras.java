@@ -1207,6 +1207,12 @@ final class Extras {
         return !mediaTargets(method).contains(at);
     }
 
+    /** Whether the instruction writes the register, as either half of a wide result. Mirrors writesRegister in MusicNoteLength.kt. */
+    private static boolean musicWrites(Instruction i, int register) {
+        if (!i.getOpcode().setsRegister() || !(i instanceof OneRegisterInstruction one)) return false;
+        return one.getRegisterA() == register || (i.getOpcode().setsWideRegister() && one.getRegisterA() + 1 == register);
+    }
+
     /** How many viewer screens' literal 30000 the method stores into a new component. Mirrors musicViewerSites. */
     private static int musicViewerSites(Method method, List<Instruction> code) {
         int found = 0;
@@ -1219,14 +1225,17 @@ final class Extras {
             for (int i = at + 1; i <= end; i++) if (code.get(i).getOpcode() == Opcode.NEW_INSTANCE) { built = i; break; }
             if (built < 0) continue;
             String builtType = ((ReferenceInstruction) code.get(built)).getReference().toString();
-            boolean stored = false;
-            for (int i = at + 1; i <= end; i++) {
+            int putAt = -1;
+            for (int i = at + 1; i <= end && putAt < 0; i++) {
                 var put = code.get(i);
                 var field = noteField(put);
                 if (put.getOpcode() == Opcode.IPUT_WIDE && field != null && field.getDefiningClass().equals(builtType)
-                    && "J".equals(field.getType()) && ((OneRegisterInstruction) put).getRegisterA() == low) stored = true;
+                    && "J".equals(field.getType()) && ((OneRegisterInstruction) put).getRegisterA() == low) putAt = i;
             }
-            if (!stored) continue;
+            if (putAt < 0 || low > 255 || mediaTargets(method).contains(putAt)) continue;
+            boolean changed = false;
+            for (int i = at + 1; i < putAt; i++) if (musicWrites(code.get(i), low) || musicWrites(code.get(i), low + 1)) changed = true;
+            if (changed || !(code.get(putAt) instanceof TwoRegisterInstruction)) continue;
             int readAt = -1;
             for (int i = at - 1; i >= Math.max(0, at - 60); i--) {
                 var field = noteField(code.get(i));

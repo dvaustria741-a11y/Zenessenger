@@ -11,6 +11,10 @@ import java.util.Map;
  * followed by one zero-width code character. A viewer who also runs this patch reads the marker back, drops it from the
  * text and plays that length. Everyone else hears the stock 30 seconds, and what they see of the marker is nothing.
  *
+ * The viewer stops a note's song with a timer whose delay is the clip length its screen component is built with, so
+ * that component's length is what this class replaces; the player's own length argument is only used for clips with a
+ * start offset.
+ *
  * One song address keeps one length, the last note seen with it, so two notes with the same song and different lengths
  * can swap. Whether the server keeps these characters, and whether the song file behind a note is longer than 30 seconds, are not
  * verified: both need a note posted from one account and played on another.
@@ -98,6 +102,8 @@ public final class MusicNoteLength {
     /** Messenger 588.1.0.66.98's Note fields for the text and for the song address, read by name. */
     private static final String NOTE_TEXT_FIELD = "A0M";
     private static final String NOTE_SONG_FIELD = "A0H";
+    /** The viewer's clip component (LX/Lnh): its field with the song address, the same string as the Note's A0H. */
+    private static final String CARD_SONG_FIELD = "A06";
     private static final int REMEMBERED = 256;
 
     /** The length asked for each song address seen on a note, the oldest dropped first. */
@@ -134,6 +140,24 @@ public final class MusicNoteLength {
             else lengths.put(song, length);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             Settings.hookFailed(KEY, "Can't read the music note length", error);
+        }
+    }
+
+    /**
+     * Called from Messenger's code right before a viewer screen's clip component stores its clip length, which is also
+     * the delay of the timer that pauses the song: how long this component plays in milliseconds, which is [STOCK_MS]
+     * unless the note it shows asked more.
+     */
+    public static long lengthOfCard(Object card) {
+        try {
+            if (!Settings.musicNoteLength() || card == null) return STOCK_MS;
+            String song = field(card, CARD_SONG_FIELD);
+            if (song == null || song.isEmpty()) return STOCK_MS;
+            Integer asked = lengths.get(song);
+            return asked == null ? STOCK_MS : asked;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            Settings.hookFailed(KEY, "Can't apply the music note length", error);
+            return STOCK_MS;
         }
     }
 

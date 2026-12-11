@@ -82,13 +82,22 @@ def viewer_sites(cls, method):
         if built is None:
             continue
         built_type = built.split(",")[-1].strip()
-        if not any(n == "iput-wide" and low in o.split(",")[0] and f"{built_type}->" in o for _, n, o in window):
+        put = next(((k, code[k]) for k in range(i + 1, min(i + 15, len(code))) if code[k][1] == "iput-wide"
+                    and low in code[k][2].split(",")[0] and f"{built_type}->" in code[k][2]), None)
+        if put is None:
             continue
+        k, (poff, _, pout) = put
+        low_n = int(low[1:])
+        if low_n > 255 or any(re.match(rf"v({low_n}|{low_n + 1}),", code[m][2]) and code[m][1].startswith(("const", "move", "iget", "new-", "add", "sub", "mul", "div", "long-", "int-", "float-", "double-", "sget"))
+                              for m in range(i + 1, k)):
+            continue
+        card = pout.split(",")[1].strip()
         read = next(((j, code[j]) for j in range(i - 1, max(-1, i - 61), -1) if f"{NOTE}->" in code[j][2]), None)
         if read is None:
             continue
         j, (roff, _, rout) = read
-        sites.append({"literal": f"0x{off:04x}", "hook_before": f"0x{roff:04x}", "note_register": rout.split(",")[1].strip()})
+        sites.append({"literal": f"0x{off:04x}", "hook_before": f"0x{roff:04x}", "note_register": rout.split(",")[1].strip(),
+                      "length_hook_before": f"0x{poff:04x}", "length_register": low, "card_register": card})
     return sites
 
 

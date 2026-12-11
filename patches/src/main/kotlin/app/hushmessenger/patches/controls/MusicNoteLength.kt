@@ -22,9 +22,15 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
  * short invisible marker (see MusicNoteLength.java), so it takes three kinds of hook:
  *
  *  - poster: where the note's model is copied right before it goes to the server, the text gets the marker;
- *  - viewer screens: where a received Note is turned into the player's component, the note's text and song address are
- *    handed to the extension, which remembers the length asked for that address;
- *  - player: where the clip's end is computed, the length comes from what was remembered for the song's address.
+ *  - viewer screens: where a received Note is turned into the player's component (Lnh), the note's text and song
+ *    address are handed to the extension, which remembers the length asked for that address, and the clip length the
+ *    component is built with (its field A00, a literal 30000) is replaced by what was remembered;
+ *  - player: where a clip is built with a start offset, the length argument comes from the remembered length too.
+ *
+ * The viewer's own stop is the part that matters most: Lnh's play action seeks to the start, plays, and schedules a
+ * Timer whose delay is Lnh.A00 and whose task pauses the song. The player's clip builder gets a null start from that
+ * path, so its length argument is never used there. Without the Lnh.A00 replacement a longer length plays and is cut
+ * off at 30 seconds.
  *
  * Every name below is Messenger 588.1.0.66.98's and was read from that build's dex. The sites are found by shape, and a
  * shape that is not exact refuses the whole control instead of guessing. The status-music screens (LvJ and NKz on that
@@ -40,6 +46,7 @@ private const val STRING = "Ljava/lang/String;"
 private val MUSIC_POST_CALL = "$EXTENSION->onPost(${OBJECT.repeat(9)}$STRING)$STRING"
 private const val MUSIC_REMEMBER_CALL = "$EXTENSION->remember($OBJECT)V"
 private const val MUSIC_LENGTH_CALL = "$EXTENSION->lengthFor(${STRING}I)I"
+private const val MUSIC_CARD_CALL = "$EXTENSION->lengthOfCard($OBJECT)J"
 
 /** The coroutine class of the note screen's createNote, and its field holding the model that is sent. */
 private const val CREATE_NOTE_TASK = "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment\$createNote\$2;"
@@ -55,8 +62,12 @@ private const val STOCK_MS = 30000L
 internal sealed interface MusicSite
 /** Where the model is built: the register range holds the note's type first and the text last. */
 internal class MusicPostSite(val at: Int, val first: Int, val text: Int) : MusicSite
-/** A viewer screen: the Note's register at its last field read before a literal 30000 goes into a new component. */
-internal class MusicViewerSite(val at: Int, val note: Int) : MusicSite
+/**
+ * A viewer screen: the Note's register at its last field read before a literal 30000 goes into a new component, then
+ * the store of that literal into the component: its index, the low register of the pair that holds it and the
+ * register of the component.
+ */
+internal class MusicViewerSite(val at: Int, val note: Int, val putAt: Int, val length: Int, val card: Int) : MusicSite
 /** The player's clip builder: the indexes of its song address and length parameters. */
 internal class MusicPlayerSite(val address: Int, val length: Int) : MusicSite
 
@@ -100,19 +111,22 @@ private fun Method.musicViewerSites(code: List<Instruction>): List<MusicViewerSi
         val window = (at + 1..minOf(at + 14, code.lastIndex)).toList()
         val built = window.firstOrNull { code[it].opcode == Opcode.NEW_INSTANCE } ?: return@mapNotNull null
         val builtType = ((code[built] as ReferenceInstruction).reference).toString()
-        val stored = window.any { index ->
+        val putAt = window.firstOrNull { index ->
             val put = code[index]
             val field = put.fieldRef()
             put.opcode == Opcode.IPUT_WIDE && field?.definingClass == builtType && field.type == "J" &&
                 (put as OneRegisterInstruction).registerA == low
-        }
-        if (!stored) return@mapNotNull null
+        } ?: return@mapNotNull null
+        // The pair must still hold the literal when it is stored, and both of its registers must be reachable by move-result-wide.
+        if (low > 255 || putAt in targets) return@mapNotNull null
+        if ((at + 1 until putAt).any { code[it].writesRegister(low) || code[it].writesRegister(low + 1) }) return@mapNotNull null
+        val card = (code[putAt] as? TwoRegisterInstruction)?.registerB ?: return@mapNotNull null
         // The note this screen shows is the register of the last Note field read before the literal. The hook goes right
         // before that read, where the register still holds the note.
         val readAt = (at - 1 downTo maxOf(0, at - 60)).firstOrNull { code[it].fieldRef()?.definingClass == NOTE } ?: return@mapNotNull null
         val note = (code[readAt] as? TwoRegisterInstruction)?.registerB ?: return@mapNotNull null
         if (readAt in targets) return@mapNotNull null
-        MusicViewerSite(readAt, note)
+        MusicViewerSite(readAt, note, putAt, low, card)
     }
 }
 
@@ -151,35 +165,31 @@ internal fun MutableMethod.validateMusicNoteLength() {
 internal fun MutableMethod.injectMusicNoteLength() {
     val sites = musicSites()
     if (sites.isEmpty()) musicRefuse(this, "site")
-    // Highest index first, so an earlier insert never moves a later site.
-    sites.sortedByDescending { site ->
+    val inserts = sites.flatMap { site ->
         when (site) {
-            is MusicPostSite -> site.at
-            is MusicViewerSite -> site.at
-            is MusicPlayerSite -> -1
-        }
-    }.forEach { site ->
-        when (site) {
-            is MusicPostSite -> addInstructions(
-                site.at,
-                """
+            is MusicPostSite -> listOf(
+                site.at to """
                     invoke-static/range {v${site.first} .. v${site.text}}, $MUSIC_POST_CALL
                     move-result-object v${site.text}
                 """,
             )
-            is MusicViewerSite -> addInstructions(
-                site.at,
-                """
+            is MusicViewerSite -> listOf(
+                site.at to """
                     invoke-static/range {v${site.note} .. v${site.note}}, $MUSIC_REMEMBER_CALL
                 """,
+                site.putAt to """
+                    invoke-static/range {v${site.card} .. v${site.card}}, $MUSIC_CARD_CALL
+                    move-result-wide v${site.length}
+                """,
             )
-            is MusicPlayerSite -> addInstructions(
-                0,
-                """
+            is MusicPlayerSite -> listOf(
+                0 to """
                     invoke-static {p${site.address}, p${site.length}}, $MUSIC_LENGTH_CALL
                     move-result p${site.length}
                 """,
             )
         }
     }
+    // Every insert in one list, highest index first, so an earlier insert never moves a later one.
+    inserts.sortedByDescending { it.first }.forEach { (index, smali) -> addInstructions(index, smali) }
 }

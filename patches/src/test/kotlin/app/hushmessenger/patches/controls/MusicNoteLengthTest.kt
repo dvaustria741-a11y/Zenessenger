@@ -37,11 +37,12 @@ private fun mnPostBody(params: String = MN_INIT_PARAMS, registers: String = "{v1
     return-object v8
 """.trimIndent()
 
-private fun mnViewerBody(literal: String = "const-wide/16 v3, 0x7530", note: String = "v5") = """
+private fun mnViewerBody(literal: String = "const-wide/16 v3, 0x7530", note: String = "v5", between: String = "") = """
     iget-wide v3, $note, $MN_NOTE->A09:J
     iget-object v6, $note, $MN_NOTE->A0H:$MN_STR
     iget-wide v8, $note, $MN_NOTE->A08:J
     $literal
+    $between
     new-instance v10, $MN_COMPONENT
     iput-wide v3, v10, $MN_COMPONENT->A00:J
     return-object v10
@@ -84,8 +85,28 @@ class MusicNoteLengthTest {
         val method = musicNoteLengthFixture().mnMethod(SYNTHETIC_MUSIC_VIEWER)
         method.injectMusicNoteLength()
         val code = method.implementation!!.instructions.toList()
-        assertEquals(Opcode.INVOKE_STATIC_RANGE, code[0].opcode)
-        assertTrue((code[0] as ReferenceInstruction).reference.toString().endsWith("->remember(Ljava/lang/Object;)V"))
+        val call = code.indexOfFirst { it.opcode == Opcode.INVOKE_STATIC_RANGE }
+        assertTrue((code[call] as ReferenceInstruction).reference.toString().endsWith("->remember(Ljava/lang/Object;)V"))
+        val read = code[call + 1] as ReferenceInstruction
+        assertEquals(Opcode.IGET_WIDE, read.opcode)
+        assertTrue(read.reference.toString().endsWith("->A08:J"))
+    }
+
+    @Test fun theViewerHookReplacesTheClipLengthTheComponentIsBuiltWith() {
+        val method = musicNoteLengthFixture().mnMethod(SYNTHETIC_MUSIC_VIEWER)
+        method.injectMusicNoteLength()
+        val code = method.implementation!!.instructions.toList()
+        val put = code.indexOfFirst { it.opcode == Opcode.IPUT_WIDE && (it as ReferenceInstruction).reference.toString().endsWith("->A00:J") }
+        assertTrue(put >= 2)
+        assertEquals(Opcode.MOVE_RESULT_WIDE, code[put - 1].opcode)
+        assertEquals(Opcode.INVOKE_STATIC_RANGE, code[put - 2].opcode)
+        assertTrue((code[put - 2] as ReferenceInstruction).reference.toString().endsWith("->lengthOfCard(Ljava/lang/Object;)J"))
+    }
+
+    @Test fun aViewerThatChangesTheLiteralBeforeItIsStoredIsLeftAlone() {
+        val method = mnMethod(SYNTHETIC_MUSIC_VIEWER, mnViewerBody(between = "const/4 v4, 0x1"), 16)
+        fixtureClass(MN_VIEWER, listOf(method))
+        assertTrue(method.musicSites().isEmpty())
     }
 
     @Test fun thePlayerHookReplacesTheLengthArgument() {

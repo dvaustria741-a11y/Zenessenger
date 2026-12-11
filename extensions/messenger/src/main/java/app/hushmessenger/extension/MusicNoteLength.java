@@ -1,5 +1,9 @@
 package app.hushmessenger.extension;
 
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.Toast;
 import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -114,6 +118,39 @@ public final class MusicNoteLength {
         }
     });
 
+    /** DEBUG BUILD: every step of the music note path is logged (tag HushMessenger) and shown as a short toast. */
+    private static final boolean TRACE = true;
+    private static final boolean TRACE_TOASTS = true;
+
+    private static void trace(String step, String message) {
+        if (!TRACE) return;
+        final String line = step + " " + message;
+        android.util.Log.i("HushMessenger", "MusicNote " + line);
+        if (!TRACE_TOASTS) return;
+        try {
+            final Context context = Settings.appContext;
+            if (context == null) return;
+            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(context, line, Toast.LENGTH_SHORT).show());
+        } catch (RuntimeException | LinkageError ignored) {
+            // A trace must never break the hook it describes.
+        }
+    }
+
+    /** The length of a text and its last four characters in hex, so an invisible marker can be seen. */
+    private static String tail(String text) {
+        if (text == null) return "null";
+        StringBuilder out = new StringBuilder("len=").append(text.length()).append(" tail=");
+        for (int i = Math.max(0, text.length() - 4); i < text.length(); i++) {
+            out.append(String.format(java.util.Locale.ROOT, "%04X ", (int) text.charAt(i)));
+        }
+        return out.toString().trim();
+    }
+
+    private static String shortId(String song) {
+        if (song == null) return "null";
+        return song.length() > 14 ? song.substring(0, 14) + ".." : song;
+    }
+
     /**
      * Called from Messenger's code as a note is posted. The first nine arguments are the note's type and eight fields
      * the call passes through untouched, and the last is the text: back comes the text with the picked length's marker.
@@ -121,8 +158,15 @@ public final class MusicNoteLength {
      */
     public static String onPost(Object type, Object a, Object b, Object c, Object d, Object e, Object f, Object g, Object h, String text) {
         try {
-            if (!Settings.musicNoteLength() || !(type instanceof Enum) || !((Enum<?>) type).name().startsWith("MUSIC")) return text;
-            return tag(text, picked());
+            boolean on = Settings.musicNoteLength();
+            String name = type instanceof Enum ? ((Enum<?>) type).name() : String.valueOf(type);
+            if (!on || !(type instanceof Enum) || !name.startsWith("MUSIC")) {
+                trace("MN1 post skipped", "enabled=" + on + " type=" + name);
+                return text;
+            }
+            String tagged = tag(text, picked());
+            trace("MN1 post", "type=" + name + " level=" + picked() + " in(" + tail(text) + ") out(" + tail(tagged) + ")");
+            return tagged;
         } catch (RuntimeException | LinkageError error) {
             Settings.hookFailed(KEY, "Can't set the music note length", error);
             return text;
@@ -132,12 +176,21 @@ public final class MusicNoteLength {
     /** Called from Messenger's code as a viewer screen is built for a received note: keeps the length its text asks for. */
     public static void remember(Object note) {
         try {
-            if (!Settings.musicNoteLength() || note == null) return;
+            boolean on = Settings.musicNoteLength();
+            if (!on || note == null) {
+                trace("MN2 view skipped", "enabled=" + on + " note=" + (note != null));
+                return;
+            }
             String song = field(note, NOTE_SONG_FIELD);
-            if (song == null || song.isEmpty()) return;
-            int length = lengthOf(field(note, NOTE_TEXT_FIELD), 0);
+            String text = field(note, NOTE_TEXT_FIELD);
+            if (song == null || song.isEmpty()) {
+                trace("MN2 view no song", "text(" + tail(text) + ")");
+                return;
+            }
+            int length = lengthOf(text, 0);
             if (length == 0) lengths.remove(song);
             else lengths.put(song, length);
+            trace("MN2 view", "song=" + shortId(song) + " text(" + tail(text) + ") asked=" + length + "ms");
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             Settings.hookFailed(KEY, "Can't read the music note length", error);
         }
@@ -150,11 +203,20 @@ public final class MusicNoteLength {
      */
     public static long lengthOfCard(Object card) {
         try {
-            if (!Settings.musicNoteLength() || card == null) return STOCK_MS;
+            boolean on = Settings.musicNoteLength();
+            if (!on || card == null) {
+                trace("MN3 card skipped", "enabled=" + on + " card=" + (card != null));
+                return STOCK_MS;
+            }
             String song = field(card, CARD_SONG_FIELD);
-            if (song == null || song.isEmpty()) return STOCK_MS;
+            if (song == null || song.isEmpty()) {
+                trace("MN3 card no song", "stock=" + STOCK_MS + "ms");
+                return STOCK_MS;
+            }
             Integer asked = lengths.get(song);
-            return asked == null ? STOCK_MS : asked;
+            long used = asked == null ? STOCK_MS : asked;
+            trace("MN3 card", "song=" + shortId(song) + " remembered=" + asked + " used=" + used + "ms");
+            return used;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             Settings.hookFailed(KEY, "Can't apply the music note length", error);
             return STOCK_MS;
@@ -164,9 +226,15 @@ public final class MusicNoteLength {
     /** Called from Messenger's code as a clip is built: how long it plays, which is [stock] unless this song's note asked more. */
     public static int lengthFor(String song, int stock) {
         try {
-            if (!Settings.musicNoteLength() || song == null) return stock;
+            boolean on = Settings.musicNoteLength();
+            if (!on || song == null) {
+                trace("MN4 clip skipped", "enabled=" + on + " song=" + (song != null));
+                return stock;
+            }
             Integer asked = lengths.get(song);
-            return asked == null ? stock : asked;
+            int used = asked == null ? stock : asked;
+            trace("MN4 clip", "song=" + shortId(song) + " stock=" + stock + "ms remembered=" + asked + " used=" + used + "ms");
+            return used;
         } catch (RuntimeException | LinkageError error) {
             Settings.hookFailed(KEY, "Can't apply the music note length", error);
             return stock;

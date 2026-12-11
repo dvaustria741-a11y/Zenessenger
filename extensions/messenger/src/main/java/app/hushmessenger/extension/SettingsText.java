@@ -461,12 +461,6 @@ final class SettingsText {
         ENGLISH.put("see_through_tab_bar_help", "Frosted blurs your chats behind the bar on Android 12 and newer, and Most see-through lets the most of them through.");
         ENGLISH.put("story_row_size_picked", "The stories row shows at %1$s");
         ENGLISH.put("story_row_size_help", "%1$s is closest to Messenger's own size and %2$s is the smallest.");
-        ENGLISH.put("music_note_length_30", "30 seconds (Messenger's own)");
-        ENGLISH.put("music_note_length_60", "60 seconds");
-        ENGLISH.put("music_note_length_90", "90 seconds");
-        ENGLISH.put("music_note_length_full", "Full song");
-        ENGLISH.put("music_note_length_picked", "Music notes you post play %1$s");
-        ENGLISH.put("music_note_length_help", "Only people who also use HushMessenger hear the length you pick. Everyone else still hears 30 seconds.");
         ENGLISH.put("thin_story_rings_picked", "Story rings show at %1$s");
         ENGLISH.put("thin_story_rings_help", "%1$s is closest to Messenger's own ring and %2$s is the thinnest.");
         ENGLISH.put("refresh_rate_help", "Faster scrolls smoother and uses more battery. The new rate shows once you're back in Messenger.");

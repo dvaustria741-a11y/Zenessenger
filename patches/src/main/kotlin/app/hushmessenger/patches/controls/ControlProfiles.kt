@@ -285,12 +285,10 @@ internal val PROFILE_347617503 = ControlProfile(
             "LX/13J;->A0N(Ljava/lang/String;)V",
             "LX/13J;->A0R(LX/15A;LX/150;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;[BIJ)LX/0yK;",
         ),
-        "music_note_length" to setOf(
-            "Lcom/facebook/presence/note/music/player/NotesMusicGrootComponent\$Companion;->A01(Lcom/facebook/auth/usersession/FbUserSession;LX/8vZ;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;I)LX/AZb;",
+        "note_bubble" to setOf(
+            "LX/4ap;->draw(Landroid/graphics/Canvas;)V",
             "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment\$createNote\$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;",
-            "LX/LoB;->render(LX/2Gk;)LX/1Jx;",
-            "LX/Ltw;->render(LX/2Gk;)LX/1Jx;",
-            "LX/L9f;->invoke()Ljava/lang/Object;",
+            "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment;->onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V",
         ),
         "nearby_scans" to setOf(
             "LX/34A;->A03(Z)Ljava/util/ArrayList;",

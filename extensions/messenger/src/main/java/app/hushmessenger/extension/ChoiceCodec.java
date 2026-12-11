@@ -78,7 +78,6 @@ final class ChoiceCodec {
         text(InvisibleButtons.LEVELS, InvisibleButtons.KEY),
         text(SeeThroughTabBar.LEVEL, SeeThroughTabBar.KEY),
         text(StoryRowSize.LEVEL, StoryRowSize.KEY),
-        text(MusicNoteLength.LEVEL, MusicNoteLength.KEY),
         text(Settings.THIN_RING_LEVEL, Settings.THIN_STORY_RINGS),
         text(TabIcons.SIZE, TabIcons.KEY),
         text(HiddenWords.WORDS, HiddenWords.KEY),

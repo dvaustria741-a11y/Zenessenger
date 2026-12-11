@@ -183,16 +183,12 @@ public final class MusicNoteLength {
      * screen's own note asks for in milliseconds, or [STOCK_MS].
      */
     public static long lengthOfScreen(Object screen) {
-        int length = screenLength(screen);
-        trace("MN5 stop timer", "used=" + length + "ms");
-        return length;
+        return screenLength(screen);
     }
 
     /** Called from Messenger's code as the note screen builds its progress ring: how long the ring takes to fill. */
     public static int ringOfScreen(Object screen) {
-        int length = screenLength(screen);
-        trace("MN6 ring", "used=" + length + "ms");
-        return length;
+        return screenLength(screen);
     }
 
     private static int screenLength(Object screen) {

@@ -113,11 +113,27 @@ public final class NoteBubble {
             Object current = slot.get(model);
             slot.set(model, withStyle(loader, current, style));
             record("Attached to the last note: " + NoteBubbleStyle.formatColors(colors) + " at " + now()
-                + (current == null ? " (the note had no presentation of its own; Messenger's defaults were used where it has them)"
+                + (current == null ? " (the note had no presentation of its own; Messenger's defaults were used where it has them; "
+                    + "the other presentation fields are " + presentationFields(loader) + ")"
                     : " (kept the note's own presentation settings)"));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             failed("could not build it (" + error.getClass().getSimpleName() + ")");
             Settings.hookFailed(KEY, "Can't set the note bubble", error);
+        }
+    }
+
+    private static String presentationFields(ClassLoader loader) {
+        try {
+            Class<?> type = Class.forName(PRESENTATION_CLASS, false, loader);
+            StringBuilder out = new StringBuilder();
+            for (Constructor<?> candidate : type.getConstructors()) {
+                Class<?>[] params = candidate.getParameterTypes();
+                if (params.length != 6 || !params[0].getName().equals(STYLE_CLASS)) continue;
+                for (int i = 1; i < params.length; i++) out.append(i > 1 ? ", " : "").append(params[i].getSimpleName());
+            }
+            return out.length() == 0 ? "unknown" : out.toString();
+        } catch (ReflectiveOperationException | LinkageError error) {
+            return "unknown";
         }
     }
 

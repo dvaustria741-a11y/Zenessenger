@@ -53,6 +53,7 @@ public final class NoteBubbleActivity extends Activity {
     private boolean animate;
 
     private PreviewView preview;
+    private Switch useSwitch;
     private final View[] swatches = new View[NoteBubbleStyle.MAX_COLORS];
     private EditText hex;
     private boolean fillingHex;
@@ -139,6 +140,7 @@ public final class NoteBubbleActivity extends Activity {
         content.addView(lastPost, row(4));
 
         Switch use = new Switch(this);
+        useSwitch = use;
         use.setText("Use my bubble on new notes");
         use.setTextColor(TEXT);
         SharedPreferences prefs = Settings.preferences;
@@ -346,7 +348,7 @@ public final class NoteBubbleActivity extends Activity {
             .putString(NoteBubble.DIRECTION, String.valueOf(direction))
             .putString(NoteBubble.TEXT, textValue())
             .putBoolean(NoteBubble.ANIMATE, animate)
-            .putBoolean(NoteBubble.KEY, true).apply();
+            .putBoolean(NoteBubble.KEY, useSwitch == null || useSwitch.isChecked()).apply();
         Toast.makeText(this, "Bubble saved. Your next note uses it.", Toast.LENGTH_SHORT).show();
         finish();
     }

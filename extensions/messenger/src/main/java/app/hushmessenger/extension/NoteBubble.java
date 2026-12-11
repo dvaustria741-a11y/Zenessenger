@@ -13,11 +13,13 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -63,10 +65,22 @@ public final class NoteBubble {
     private static final String STYLE_TEXT = "A01";
     private static final String STYLE_COLORS = "A02";
 
-    /** Where the editor button sits on the New note screen: from the top in dp and from the right in screen fractions. */
-    private static final int BUTTON_TOP_DP = 6;
-    private static final float BUTTON_END_FRACTION = 0.21f;
-    private static final int BUTTON_SIZE_DP = 44;
+    /**
+     * The editor button is one more round button in the row Messenger draws under the picture (music, GIF, emoji): the same
+     * 36 dp disc and color, one 52 dp step after the last of them. Messenger draws that row itself and gives no view to
+     * anchor to, so the row's height is read off the picture above it, else off the text box, else off the screen. The
+     * numbers come from a 1080 px wide screenshot of the screen at 2.75 density and are not checked on other screens.
+     */
+    private static final int BUTTON_SIZE_DP = 36;
+    private static final int ROW_STEP_DP = 52;
+    private static final int DISC_COLOR = 0xFF191919;
+    private static final int ROW_BELOW_PICTURE_DP = 34;
+    private static final int ROW_BELOW_TEXT_DP = 135;
+    private static final float ROW_SCREEN_FRACTION = 0.576f;
+    private static final int PICTURE_MIN_DP = 88;
+    private static final int PICTURE_MAX_DP = 118;
+    private static final long SEARCH_EVERY_MS = 400;
+    private static final int SEARCH_LIMIT = 4000;
     private static final String BUTTON_TAG = "hush_note_bubble_button";
 
     private NoteBubble() {
@@ -372,32 +386,32 @@ public final class NoteBubble {
             // Always the window's own content frame: it sits above the screen, so nothing inside the screen can take the tap.
             ViewGroup host = activity.findViewById(android.R.id.content);
             if (host == null || host.findViewWithTag(BUTTON_TAG) != null) return;
+            float density = activity.getResources().getDisplayMetrics().density;
             TextView button = new TextView(activity);
             button.setTag(BUTTON_TAG);
             button.setText("Aa");
             button.setTextColor(0xFFFFFFFF);
-            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             button.setGravity(Gravity.CENTER);
+            button.setIncludeFontPadding(false);
             button.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             android.graphics.drawable.GradientDrawable disc = new android.graphics.drawable.GradientDrawable();
             disc.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            disc.setColor(0xFF2F3438);
+            disc.setColor(DISC_COLOR);
             button.setBackground(disc);
             button.setContentDescription("Edit note bubble");
             button.setClickable(true);
             button.setFocusable(true);
             button.setOnClickListener(clicked -> open(activity));
-            float density = activity.getResources().getDisplayMetrics().density;
             int size = Math.round(BUTTON_SIZE_DP * density);
-            int width = activity.getResources().getDisplayMetrics().widthPixels;
-            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.END);
-            params.topMargin = Math.round(BUTTON_TOP_DP * density);
-            params.rightMargin = Math.round(width * BUTTON_END_FRACTION);
-            host.addView(button, params);
+            host.addView(button, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START));
             button.setElevation(8 * density);
-            // The button belongs to the New note screen: it hides while another screen sits over it and goes with it.
+            Anchor anchor = new Anchor();
+            // The button belongs to the New note screen: it hides while another screen sits over it, follows the row when
+            // the keyboard or a longer note moves it, and goes with the screen.
             ViewTreeObserver.OnPreDrawListener follow = () -> {
                 button.setVisibility(onTop(host, root, button) ? View.VISIBLE : View.GONE);
+                place(host, root, button, anchor, density);
                 return true;
             };
             host.getViewTreeObserver().addOnPreDrawListener(follow);
@@ -413,6 +427,84 @@ public final class NoteBubble {
         } catch (RuntimeException | LinkageError error) {
             Settings.hookFailed(KEY, "Can't add the note bubble button", error);
         }
+    }
+
+    /** What the button is positioned from, found again when it leaves the screen. */
+    private static final class Anchor {
+        View view;
+        boolean picture;
+        long searchedAt;
+    }
+
+    /** Puts the button one step after the stock row, at the row's height. Cheap: a search runs at most every 400 ms. */
+    private static void place(ViewGroup host, View root, View button, Anchor anchor, float density) {
+        try {
+            int width = host.getWidth();
+            int height = host.getHeight();
+            if (width <= 0 || height <= 0) return;
+            int[] hostAt = new int[2];
+            host.getLocationOnScreen(hostAt);
+            boolean usable = anchor.view != null && anchor.view.isAttachedToWindow() && anchor.view.getHeight() > 0;
+            long now = SystemClock.uptimeMillis();
+            if (!usable && now - anchor.searchedAt >= SEARCH_EVERY_MS) {
+                anchor.searchedAt = now;
+                View picture = findPicture(root, density, width, height, hostAt);
+                anchor.picture = picture != null;
+                anchor.view = picture != null ? picture : findTextBox(root);
+                usable = anchor.view != null;
+            }
+            float centerY = height * ROW_SCREEN_FRACTION;
+            if (usable) {
+                int[] at = new int[2];
+                anchor.view.getLocationOnScreen(at);
+                float bottom = at[1] - hostAt[1] + anchor.view.getHeight();
+                centerY = bottom + (anchor.picture ? ROW_BELOW_PICTURE_DP : ROW_BELOW_TEXT_DP) * density;
+            }
+            float centerX = width / 2f + 2 * ROW_STEP_DP * density;
+            float half = BUTTON_SIZE_DP * density / 2f;
+            if (button.getTranslationX() != centerX - half) button.setTranslationX(centerX - half);
+            if (button.getTranslationY() != centerY - half) button.setTranslationY(centerY - half);
+        } catch (RuntimeException error) {
+            Settings.hookFailed(KEY, "Can't place the note bubble button", error);
+        }
+    }
+
+    /** The round picture above the row: a roughly square view of about 100 dp, centered across and in the middle of the screen. */
+    private static View findPicture(View root, float density, int width, int height, int[] hostAt) {
+        int[] budget = {SEARCH_LIMIT};
+        return search(root, budget, view -> {
+            int w = view.getWidth();
+            int h = view.getHeight();
+            if (w < PICTURE_MIN_DP * density || w > PICTURE_MAX_DP * density || Math.abs(w - h) > 4 * density) return false;
+            int[] at = new int[2];
+            view.getLocationOnScreen(at);
+            float centerX = at[0] - hostAt[0] + w / 2f;
+            float centerY = at[1] - hostAt[1] + h / 2f;
+            return Math.abs(centerX - width / 2f) <= 14 * density && centerY >= height * 0.3f && centerY <= height * 0.7f;
+        });
+    }
+
+    private static View findTextBox(View root) {
+        int[] budget = {SEARCH_LIMIT};
+        return search(root, budget, view -> view instanceof EditText && view.getWidth() > 0 && view.getHeight() > 0);
+    }
+
+    private interface Match {
+        boolean test(View view);
+    }
+
+    /** The first visible view under start that matches, looking at no more than the budget's worth of views. */
+    private static View search(View start, int[] budget, Match match) {
+        if (start == null || start.getVisibility() != View.VISIBLE || budget[0]-- <= 0) return null;
+        if (match.test(start)) return start;
+        if (start instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) start;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = search(group.getChildAt(i), budget, match);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     /** Whether nothing visible sits over the screen's branch of the host. A screen outside the host counts as on top. */

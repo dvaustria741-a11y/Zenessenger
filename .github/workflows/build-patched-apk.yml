@@ -86,14 +86,19 @@ jobs:
         env:
           KS_PASS: ${{ secrets.MORPHE_KEYSTORE_PASSWORD }}
         run: |
-          java -jar morphe-desktop.jar patch \
+          if ! java -jar morphe-desktop.jar patch \
             -p "$MPP_PATH" \
             --keystore "$RUNNER_TEMP/signing.keystore" \
             --keystore-password "$KS_PASS" \
             --keystore-entry-password "$KS_PASS" \
             -o messenger-patched.apk \
             -r patch-result.json \
-            base.apk
+            base.apk 2>&1 | tee patch.log; then
+            grep -v -E "^\s+at |^$" patch.log | tail -40 | while IFS= read -r line; do
+              echo "::error::${line:0:400}"
+            done
+            exit 1
+          fi
 
       - name: Upload patched APK
         uses: actions/upload-artifact@v4

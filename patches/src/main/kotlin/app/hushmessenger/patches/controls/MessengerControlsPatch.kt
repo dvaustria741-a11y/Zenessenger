@@ -177,6 +177,7 @@ internal fun MutableMethod.validateHook(hook: String) {
         EMOJI_DRAWER -> validateEmojiDrawer()
         INBOX_SEARCH_BAR -> validateSearchBar()
         LONGER_NOTES -> validateLongerNotes()
+        MUSIC_NOTE_LENGTH -> validateMusicNoteLength()
         EMOJI_SEARCH -> validateEmojiSearch()
         TAB_BADGES -> validateTabBadges()
         TAB_CONFIG -> validateTabConfig()
@@ -362,6 +363,7 @@ internal fun injectControl(key: String, methods: Map<String, List<MutableMethod>
             EMOJI_DRAWER -> method.injectEmojiDrawer()
             INBOX_SEARCH_BAR -> method.injectSearchBar()
             LONGER_NOTES -> method.injectLongerNotes()
+            MUSIC_NOTE_LENGTH -> method.injectMusicNoteLength()
             EMOJI_SEARCH -> method.injectEmojiSearch()
             TAB_BADGES -> method.injectTabBadges()
             TAB_CONFIG -> method.injectTabConfig()
@@ -805,6 +807,9 @@ val keepSearchBarPatch = controlPatch("inbox_search_bar", "Keep the search bar",
 @Suppress("unused")
 val longerNotesPatch = controlPatch("longer_notes", "Write longer notes",
     "Type more than 60 characters in a note.", "Inbox", LONGER_NOTES)
+@Suppress("unused")
+val musicNoteLengthPatch = controlPatch("music_note_length", "Music note length",
+    "Lets music notes play 60 seconds, 90 seconds or the full song instead of 30 seconds, for people who also have this patch.", "Inbox", MUSIC_NOTE_LENGTH)
 @Suppress("unused")
 val hideMarkReadPatch = controlPatch("mark_read_action", "Hide Mark as read", "Hides Mark as read in the menu you get when you press and hold a chat in your chat list, so you can't mark a chat read by accident. Mark as unread stays.", "Chat menu")
 @Suppress("unused")

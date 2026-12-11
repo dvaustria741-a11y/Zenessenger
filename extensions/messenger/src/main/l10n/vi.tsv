@@ -981,6 +981,8 @@ confirm_strangers.title	Hỏi trước khi nhắn tin cho người lạ
 confirm_strangers.description	Giữ lại lần Gửi đầu tiên trong đoạn chat với người không phải bạn bè của bạn và nhắc bạn chạm Gửi lần nữa. Chạm lần thứ hai trong vòng 5 giây sẽ gửi tin nhắn dưới dạng yêu cầu nhắn tin. Nhóm, trang và các đoạn chat mà họ đã nhắn cho bạn sẽ gửi ngay.
 longer_notes.title	Viết ghi chú dài hơn
 longer_notes.description	Cho phép nhập tối đa 600 ký tự trong ghi chú thay vì 60. Facebook quyết định ghi chú dài có đăng được hay không.
+music_note_length.title	
+music_note_length.description	
 chat_preview.title	Xem trước phòng chat khi nhấn giữ
 chat_preview.description	Nhấn giữ một phòng chat để xem nhanh trong bản xem trước của chính Messenger, kèm menu của phòng chat ở bên dưới, mà không cần mở phòng chat.
 chat_preview_size.title	Bản xem trước phòng chat lớn hơn
@@ -1221,3 +1223,9 @@ ios_bars.title	Thanh chat trong mờ
 ios_bars.description	Thanh trên cùng của đoạn chat và hộp tin nhắn trở nên trong mờ, tin nhắn chạy bên dưới và hiện lên mờ qua thanh, giống các thanh trên iPhone. Cần Android 12 hoặc mới hơn.
 refresh_rate.title	Tần số quét màn hình
 refresh_rate.description	Yêu cầu màn hình dùng tần số quét bạn chọn bên dưới mỗi khi một màn hình của Messenger mở ra, chẳng hạn 60 Hz để tiết kiệm pin hoặc mức nhanh nhất màn hình làm được để cuộn mượt hơn. Điện thoại vẫn có thể bỏ qua yêu cầu này, ví dụ khi ở chế độ tiết kiệm pin hoặc khi cài đặt độ mượt chuyển động của máy giới hạn tần số.
+music_note_length_30	
+music_note_length_60	
+music_note_length_90	
+music_note_length_full	
+music_note_length_picked	
+music_note_length_help	

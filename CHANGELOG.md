@@ -4,6 +4,7 @@
 
 ### New
 
+- `Music note length` is a new switch under Inbox with four lengths for music notes you post: 30 seconds, 60, 90 or the full song. The length rides in the note as an invisible marker, so only people who also use HushMessenger hear it. Everyone else still hears 30 seconds. Whether Facebook keeps the marker, and whether the song file is longer than 30 seconds, still has to be checked with two accounts. Experimental.
 - `Settings language` is a new row under Appearance on the App tab. Pick one of the nine languages the settings come in, and HushMessenger's screens and its own messages switch to it while Messenger keeps its own. It starts on `Same as Messenger`. Saved choice files leave it out, so a phone you restore them on keeps its own pick. Refs #281.
 - Photos, voice messages and videos kept in the message log have Save and Delete buttons now. Save writes the file wherever you pick, and Delete takes it out of the log with an Undo right there in case you tapped it by mistake. A playing voice message or video also gets a bar you can drag to jump around in it. Refs #289.
 - The message log's settings say how much room its kept photos, videos and voice messages take, with a `Delete kept media` button under that line. One tap frees the room and the messages keep their words. Undo puts the files back if you change your mind. Refs #338.

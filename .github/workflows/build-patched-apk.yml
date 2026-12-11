@@ -40,7 +40,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           chmod +x gradlew
-          ./gradlew :patches:buildAndroid --no-daemon --no-configuration-cache
+          if ! ./gradlew :patches:buildAndroid --no-daemon --no-configuration-cache 2>&1 | tee gradle.log; then
+            grep -E "^e: |What went wrong|Execution failed|Could not |error:|FAILED" gradle.log | head -25 | while IFS= read -r line; do
+              echo "::error::${line:0:400}"
+            done
+            exit 1
+          fi
           set -- patches/build/libs/*.mpp
           if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
             echo "::error::Expected exactly one .mpp in patches/build/libs"

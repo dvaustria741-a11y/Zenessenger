@@ -21,7 +21,8 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
  * builds one, and nothing the poster picks travels with the note. The chosen length rides in the note's own text as a
  * short invisible marker (see MusicNoteLength.java), so it takes three kinds of hook:
  *
- *  - poster: where the note's model is copied right before it goes to the server, the text gets the marker;
+ *  - poster: at the repository call that sends the note's model, the model's text gets the marker. The model is only
+ *    copied earlier on some paths (588.1.0.66.98 jumps over the copy for an ordinary note), so the copy is no place to hook;
  *  - viewer screens: where a received Note is turned into the player's component (Lnh), the note's text and song
  *    address are handed to the extension, which remembers the length asked for that address, and the clip length the
  *    component is built with (its field A00, a literal 30000) is replaced by what was remembered;
@@ -42,8 +43,9 @@ private const val EXTENSION = "Lapp/hushmessenger/extension/MusicNoteLength;"
 private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
 
-/** The post call: the note's type, eight more model fields passed through untouched, then the text. */
-private val MUSIC_POST_CALL = "$EXTENSION->onPost(${OBJECT.repeat(9)}$STRING)$STRING"
+/** The post call: takes the model about to be sent and changes its text in place. */
+private const val MUSIC_POST_CALL = "$EXTENSION->onPost($OBJECT)V"
+private const val REPOSITORY = "Lcom/facebook/presence/note/repository/NotesRepository;"
 private const val MUSIC_REMEMBER_CALL = "$EXTENSION->remember($OBJECT)V"
 private const val MUSIC_LENGTH_CALL = "$EXTENSION->lengthFor(${STRING}I)I"
 private const val MUSIC_CARD_CALL = "$EXTENSION->lengthOfCard($OBJECT)J"
@@ -51,7 +53,6 @@ private const val MUSIC_CARD_CALL = "$EXTENSION->lengthOfCard($OBJECT)J"
 /** The coroutine class of the note screen's createNote, and its field holding the model that is sent. */
 private const val CREATE_NOTE_TASK = "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment\$createNote\$2;"
 private const val NOTE_MODEL_FIELD = "\$noteMutatorModel"
-private const val NOTE_TYPE = "Lcom/facebook/presence/api/model/NoteTypeEnum;"
 
 /** The received note. Its text (A0M) and song address (A0H) fields are read by name in MusicNoteLength.java. */
 private const val NOTE = "Lcom/facebook/presence/api/model/Note;"
@@ -60,8 +61,8 @@ private const val PLAYER = "Lcom/facebook/presence/note/music/player/NotesMusicG
 private const val STOCK_MS = 30000L
 
 internal sealed interface MusicSite
-/** Where the model is built: the register range holds the note's type first and the text last. */
-internal class MusicPostSite(val at: Int, val first: Int, val text: Int) : MusicSite
+/** The call that sends the note: its index and the register holding the model. */
+internal class MusicPostSite(val at: Int, val model: Int) : MusicSite
 /**
  * A viewer screen: the Note's register at its last field read before a literal 30000 goes into a new component, then
  * the store of that literal into the component: its index, the low register of the pair that holds it and the
@@ -84,21 +85,15 @@ private fun Instruction.fieldRef() = (this as? ReferenceInstruction)?.reference 
 private fun Method.musicPostSite(code: List<Instruction>): MusicPostSite? {
     if (definingClass != CREATE_NOTE_TASK || name != "invokeSuspend") return null
     val model = code.firstNotNullOfOrNull { it.fieldRef()?.takeIf { field -> field.name == NOTE_MODEL_FIELD }?.type } ?: return null
+    // The repository call takes the entry point first and the model second, so the model sits two past the receiver's register.
     val at = code.indices.filter { index ->
         val call = code[index]
         val ref = (call as? ReferenceInstruction)?.reference as? MethodReference
-        call.opcode == Opcode.INVOKE_DIRECT_RANGE && ref != null && ref.name == "<init>" && ref.definingClass == model
+        call.opcode == Opcode.INVOKE_INTERFACE_RANGE && ref != null && ref.definingClass == REPOSITORY &&
+            ref.parameterTypes.size >= 2 && ref.parameterTypes[1].toString() == model
     }.singleOrNull() ?: return null
-    val call = code[at] as RegisterRangeInstruction
-    val params = ((code[at] as ReferenceInstruction).reference as MethodReference).parameterTypes.map { it.toString() }
-    // this, then ten object fields ending at the first String, which is the note text. A long takes two registers.
-    val words = 1 + params.sumOf { if (it == "J" || it == "D") 2 else 1 }
-    if (call.registerCount != words || params.size < 11) return null
-    if (params[1] != NOTE_TYPE || params[10] != STRING) return null
-    if ((0..9).any { !params[it].startsWith("L") || params[it] == STRING }) return null
     if (at in jumpTargets()) return null
-    val first = call.startRegister + 2
-    return MusicPostSite(at, first, first + 9)
+    return MusicPostSite(at, (code[at] as RegisterRangeInstruction).startRegister + 2)
 }
 
 private fun Method.musicViewerSites(code: List<Instruction>): List<MusicViewerSite> {
@@ -169,8 +164,7 @@ internal fun MutableMethod.injectMusicNoteLength() {
         when (site) {
             is MusicPostSite -> listOf(
                 site.at to """
-                    invoke-static/range {v${site.first} .. v${site.text}}, $MUSIC_POST_CALL
-                    move-result-object v${site.text}
+                    invoke-static/range {v${site.model} .. v${site.model}}, $MUSIC_POST_CALL
                 """,
             )
             is MusicViewerSite -> listOf(

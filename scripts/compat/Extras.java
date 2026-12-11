@@ -1179,7 +1179,7 @@ final class Extras {
     private static final String MUSIC_TYPE = "Lcom/facebook/presence/api/model/NoteTypeEnum;";
     private static final String STRING_TYPE = "Ljava/lang/String;";
 
-    /** Whether the method builds the sent note model right after its text. Mirrors musicPostSite in MusicNoteLength.kt. */
+    /** Whether the method sends the note model through the repository. Mirrors musicPostSite in MusicNoteLength.kt. */
     private static boolean isMusicPost(Method method, List<Instruction> code) {
         if (!MUSIC_TASK.equals(method.getDefiningClass()) || !"invokeSuspend".equals(method.getName())) return false;
         String model = null;
@@ -1191,20 +1191,13 @@ final class Extras {
         int at = -1;
         for (int index = 0; index < code.size(); index++) {
             var call = code.get(index);
-            if (call.getOpcode() != Opcode.INVOKE_DIRECT_RANGE || !(((ReferenceInstruction) call).getReference() instanceof MethodReference ref)) continue;
-            if (!"<init>".equals(ref.getName()) || !model.equals(ref.getDefiningClass())) continue;
+            if (call.getOpcode() != Opcode.INVOKE_INTERFACE_RANGE || !(((ReferenceInstruction) call).getReference() instanceof MethodReference ref)) continue;
+            if (!"Lcom/facebook/presence/note/repository/NotesRepository;".equals(ref.getDefiningClass())) continue;
+            if (ref.getParameterTypes().size() < 2 || !model.contentEquals(ref.getParameterTypes().get(1))) continue;
             if (at >= 0) return false;
             at = index;
         }
-        if (at < 0) return false;
-        var call = (RegisterRangeInstruction) code.get(at);
-        var params = ((MethodReference) ((ReferenceInstruction) call).getReference()).getParameterTypes();
-        int words = 1;
-        for (var type : params) words += "J".contentEquals(type) || "D".contentEquals(type) ? 2 : 1;
-        if (call.getRegisterCount() != words || params.size() < 11) return false;
-        if (!MUSIC_TYPE.contentEquals(params.get(1)) || !STRING_TYPE.contentEquals(params.get(10))) return false;
-        for (int i = 0; i <= 9; i++) if (params.get(i).charAt(0) != 'L' || STRING_TYPE.contentEquals(params.get(i))) return false;
-        return !mediaTargets(method).contains(at);
+        return at >= 0 && !mediaTargets(method).contains(at);
     }
 
     /** Whether the instruction writes the register, as either half of a wide result. Mirrors writesRegister in MusicNoteLength.kt. */

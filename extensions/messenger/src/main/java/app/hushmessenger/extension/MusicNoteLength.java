@@ -214,25 +214,38 @@ public final class MusicNoteLength {
         return song.length() > 14 ? song.substring(0, 14) + ".." : song;
     }
 
+    /** Messenger 588.1.0.66.98's sent note model (LX/Ld0): its type and text fields, read from that build's dex. */
+    private static final String MODEL_TYPE_FIELD = "A02";
+    private static final String MODEL_TEXT_FIELD = "A0J";
+
     /**
-     * Called from Messenger's code as a note is posted. The first nine arguments are the note's type and eight fields
-     * the call passes through untouched, and the last is the text: back comes the text with the picked length's marker.
+     * Called from Messenger's code right before the note's model is sent: adds the picked length's marker to its text.
      * Only a music note is tagged, found by its constant's name (MUSIC_ONLY or MUSIC_AND_TEXT on 588.1.0.66.98).
      */
-    public static String onPost(Object type, Object a, Object b, Object c, Object d, Object e, Object f, Object g, Object h, String text) {
+    public static void onPost(Object model) {
         try {
             boolean on = Settings.musicNoteLength();
-            String name = type instanceof Enum ? ((Enum<?>) type).name() : String.valueOf(type);
-            if (!on || !(type instanceof Enum) || !name.startsWith("MUSIC")) {
-                trace("MN1 post skipped", "enabled=" + on + " type=" + name);
-                return text;
+            if (!on || model == null) {
+                trace("MN1 post skipped", "enabled=" + on + " model=" + (model != null));
+                return;
             }
+            Field typeField = model.getClass().getDeclaredField(MODEL_TYPE_FIELD);
+            typeField.setAccessible(true);
+            Object type = typeField.get(model);
+            String name = type instanceof Enum ? ((Enum<?>) type).name() : String.valueOf(type);
+            if (!(type instanceof Enum) || !name.startsWith("MUSIC")) {
+                trace("MN1 post skipped", "type=" + name);
+                return;
+            }
+            Field textField = model.getClass().getDeclaredField(MODEL_TEXT_FIELD);
+            textField.setAccessible(true);
+            String text = (String) textField.get(model);
             String tagged = tag(text, picked());
-            trace("MN1 post", "type=" + name + " level=" + picked() + " in(" + tail(text) + ") out(" + tail(tagged) + ")");
-            return tagged;
-        } catch (RuntimeException | LinkageError error) {
+            textField.set(model, tagged);
+            trace("MN1 post", "type=" + name + " level=" + picked() + " in=[" + visible(text) + "] out=[" + visible(tagged) + "]");
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            trace("MN1 post failed", error.getClass().getSimpleName());
             Settings.hookFailed(KEY, "Can't set the music note length", error);
-            return text;
         }
     }
 

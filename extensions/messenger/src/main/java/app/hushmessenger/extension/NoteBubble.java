@@ -58,7 +58,7 @@ public final class NoteBubble {
 
     private static final String PRESENTATION_CLASS = "com.facebook.presence.note.presentation.models.NotePresentation";
     private static final String STYLE_CLASS = "com.facebook.presence.note.presentation.models.NoteBubbleStyle";
-    /** NoteBubbleStyle's fields: direction (Integer), text color (Integer) and colors (List of Integer). */
+    /** NoteBubbleStyle's fields: direction (Integer), text color (Integer) and colors (List of Integer). Its constructor is (text color, direction, colors). */
     private static final String STYLE_DIRECTION = "A00";
     private static final String STYLE_TEXT = "A01";
     private static final String STYLE_COLORS = "A02";
@@ -176,7 +176,9 @@ public final class NoteBubble {
         for (int color : colors) list.add(color);
         Class<?> type = Class.forName(STYLE_CLASS, false, loader);
         Constructor<?> constructor = type.getConstructor(Integer.class, Integer.class, List.class);
-        return constructor.newInstance(direction, text, Collections.unmodifiableList(list));
+        // The constructor takes the text color first and the direction second (the parcel creator calls it that way, and the
+        // send path stores the first into A01 and the second into A00), the reverse of how the fields are numbered.
+        return constructor.newInstance(text, direction, Collections.unmodifiableList(list));
     }
 
     /** A copy of the note's presentation with the bubble style replaced, or a new one holding only the style. */

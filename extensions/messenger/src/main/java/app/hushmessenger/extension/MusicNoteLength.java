@@ -105,6 +105,7 @@ public final class MusicNoteLength {
     /** The viewer's clip component (LX/Lnh): its field with the song address, the same string as the Note's A0H. */
     private static final String CARD_SONG_FIELD = "A06";
     private static final int REMEMBERED = 256;
+    private static final String NOTE_CLASS = "com.facebook.presence.api.model.Note";
 
     /** The length asked for each song address seen on a note, the oldest dropped first. */
     private static final Map<String, Integer> lengths = Collections.synchronizedMap(new LinkedHashMap<String, Integer>() {
@@ -171,6 +172,39 @@ public final class MusicNoteLength {
             if (song == null || song.isEmpty()) return STOCK_MS;
             Integer asked = lengths.get(song);
             return asked == null ? STOCK_MS : asked;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            Settings.hookFailed(KEY, "Can't apply the music note length", error);
+            return STOCK_MS;
+        }
+    }
+
+    /**
+     * Called from Messenger's code right before the note screen schedules the Timer that pauses the song: the length the
+     * screen's own note asks for in milliseconds, or [STOCK_MS].
+     */
+    public static long lengthOfScreen(Object screen) {
+        int length = screenLength(screen);
+        trace("MN5 stop timer", "used=" + length + "ms");
+        return length;
+    }
+
+    /** Called from Messenger's code as the note screen builds its progress ring: how long the ring takes to fill. */
+    public static int ringOfScreen(Object screen) {
+        int length = screenLength(screen);
+        trace("MN6 ring", "used=" + length + "ms");
+        return length;
+    }
+
+    private static int screenLength(Object screen) {
+        try {
+            if (!Settings.musicNoteLength() || screen == null) return STOCK_MS;
+            for (Field field : screen.getClass().getDeclaredFields()) {
+                if (!NOTE_CLASS.equals(field.getType().getName())) continue;
+                field.setAccessible(true);
+                Object note = field.get(screen);
+                return note == null ? STOCK_MS : lengthOf(field(note, NOTE_TEXT_FIELD), STOCK_MS);
+            }
+            return STOCK_MS;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             Settings.hookFailed(KEY, "Can't apply the music note length", error);
             return STOCK_MS;

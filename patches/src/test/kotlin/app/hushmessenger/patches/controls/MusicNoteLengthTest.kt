@@ -54,6 +54,30 @@ private const val MN_PLAYER_BODY = """
     return-object p0
 """
 
+private const val MN_SCREEN = "LX/Ltw;"
+private const val MN_RING = "LX/Lwe;"
+private const val MN_EFFECT = "LX/L9f;"
+internal const val SYNTHETIC_MUSIC_RING = "$MN_SCREEN->render(LX/2Gk;)LX/1Jx;"
+internal const val SYNTHETIC_MUSIC_STOP = "$MN_EFFECT->invoke()Ljava/lang/Object;"
+
+private val mnRingBody = """
+    iget-object v9, p0, $MN_SCREEN->A06:$MN_NOTE
+    const/16 v3, 0x7530
+    new-instance v1, $MN_RING
+    iput v3, v1, $MN_RING->A00:I
+    iput-boolean v5, v1, $MN_RING->A04:Z
+    iput-object v4, v1, $MN_RING->A03:Lkotlin/jvm/functions/Function0;
+    return-object v1
+""".trimIndent()
+
+private val mnStopBody = """
+    new-instance v2, LX/NFd;
+    invoke-direct {v2, v5}, LX/NFd;-><init>($MN_SCREEN)V
+    const-wide/16 v0, 0x7530
+    invoke-virtual {v3, v2, v0, v1}, Ljava/util/Timer;->schedule(Ljava/util/TimerTask;J)V
+    return-object v2
+""".trimIndent()
+
 private fun mnMethod(id: String, body: String, registers: Int, static: Boolean = false) =
     fixtureMethod(id, body, registers = registers, flags = AccessFlags.PUBLIC.value or (if (static) AccessFlags.STATIC.value else 0))
 
@@ -62,13 +86,17 @@ internal fun musicNoteLengthFixture(): List<MutableClass> = listOf(
     fixtureClass(MN_TASK, listOf(mnMethod(SYNTHETIC_MUSIC_POST, mnPostBody(), 46))),
     fixtureClass(MN_VIEWER, listOf(mnMethod(SYNTHETIC_MUSIC_VIEWER, mnViewerBody(), 16))),
     fixtureClass(MN_PLAYER, listOf(mnMethod(SYNTHETIC_MUSIC_PLAYER, MN_PLAYER_BODY, 9, static = true))),
+    fixtureClass(MN_SCREEN, listOf(mnMethod(SYNTHETIC_MUSIC_RING, mnRingBody, 16))),
+    fixtureClass(MN_EFFECT, listOf(mnMethod(SYNTHETIC_MUSIC_STOP, mnStopBody, 8))),
 )
 
 private fun List<MutableClass>.mnMethod(id: String): MutableMethod = flatMap { it.methods }.single { it.hookId() == id }
 
 class MusicNoteLengthTest {
     @Test fun theFinderAndItsMirrorTakeTheStockHooks() {
-        val expected = setOf(SYNTHETIC_MUSIC_POST, SYNTHETIC_MUSIC_VIEWER, SYNTHETIC_MUSIC_PLAYER)
+        val expected = setOf(
+            SYNTHETIC_MUSIC_POST, SYNTHETIC_MUSIC_VIEWER, SYNTHETIC_MUSIC_PLAYER, SYNTHETIC_MUSIC_RING, SYNTHETIC_MUSIC_STOP,
+        )
         assertEquals(expected, findMusicNoteLength(musicNoteLengthFixture()).map { it.hookId() }.toSet())
         assertEquals(expected, mirroredControls(musicNoteLengthFixture()).getValue(MUSIC_NOTE_LENGTH).map { it.hookId() }.toSet())
     }
@@ -116,6 +144,24 @@ class MusicNoteLengthTest {
         val code = method.implementation!!.instructions.toList()
         assertTrue((code[0] as ReferenceInstruction).reference.toString().endsWith("->lengthFor(Ljava/lang/String;I)I"))
         assertEquals(Opcode.MOVE_RESULT, code[1].opcode)
+    }
+
+    @Test fun theRingHookReplacesTheLengthTheButtonIsBuiltWith() {
+        val method = musicNoteLengthFixture().mnMethod(SYNTHETIC_MUSIC_RING)
+        method.injectMusicNoteLength()
+        val code = method.implementation!!.instructions.toList()
+        val put = code.indexOfFirst { it.opcode == Opcode.IPUT }
+        assertEquals(Opcode.MOVE_RESULT, code[put - 1].opcode)
+        assertTrue((code[put - 2] as ReferenceInstruction).reference.toString().endsWith("->ringOfScreen(Ljava/lang/Object;)I"))
+    }
+
+    @Test fun theStopHookReplacesTheScreensTimerDelay() {
+        val method = musicNoteLengthFixture().mnMethod(SYNTHETIC_MUSIC_STOP)
+        method.injectMusicNoteLength()
+        val code = method.implementation!!.instructions.toList()
+        val call = code.indexOfFirst { it.opcode == Opcode.INVOKE_VIRTUAL }
+        assertEquals(Opcode.MOVE_RESULT_WIDE, code[call - 1].opcode)
+        assertTrue((code[call - 2] as ReferenceInstruction).reference.toString().endsWith("->lengthOfScreen(Ljava/lang/Object;)J"))
     }
 
     @Test fun aChangedPostCallIsRefused() {

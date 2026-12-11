@@ -7,6 +7,8 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -26,6 +28,9 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
  *  - viewer screens: where a received Note is turned into the player's component (Lnh), the note's text and song
  *    address are handed to the extension, which remembers the length asked for that address, and the clip length the
  *    component is built with (its field A00, a literal 30000) is replaced by what was remembered;
+ *  - note screen (Ltw on 588.1.0.66.98): the screen that opens from the tray builds a progress ring button with its
+ *    own literal 30000, and starts its own 30000 ms Timer that pauses the song. Both take the length from the screen's
+ *    Note. Without these two the viewer's longer timer is beaten by this one and the ring ends at 30 seconds;
  *  - player: where a clip is built with a start offset, the length argument comes from the remembered length too.
  *
  * The viewer's own stop is the part that matters most: Lnh's play action seeks to the start, plays, and schedules a
@@ -49,6 +54,10 @@ private const val REPOSITORY = "Lcom/facebook/presence/note/repository/NotesRepo
 private const val MUSIC_REMEMBER_CALL = "$EXTENSION->remember($OBJECT)V"
 private const val MUSIC_LENGTH_CALL = "$EXTENSION->lengthFor(${STRING}I)I"
 private const val MUSIC_CARD_CALL = "$EXTENSION->lengthOfCard($OBJECT)J"
+private const val MUSIC_STOP_CALL = "$EXTENSION->lengthOfScreen($OBJECT)J"
+private const val MUSIC_RING_CALL = "$EXTENSION->ringOfScreen($OBJECT)I"
+private const val FUNCTION0 = "Lkotlin/jvm/functions/Function0;"
+private const val TIMER = "Ljava/util/Timer;"
 
 /** The coroutine class of the note screen's createNote, and its field holding the model that is sent. */
 private const val CREATE_NOTE_TASK = "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment\$createNote\$2;"
@@ -69,6 +78,16 @@ internal class MusicPostSite(val at: Int, val model: Int) : MusicSite
  * register of the component.
  */
 internal class MusicViewerSite(val at: Int, val note: Int, val putAt: Int, val length: Int, val card: Int) : MusicSite
+/**
+ * The note screen's ring button: the index of the store of the literal 30000 into it, the register of the screen being
+ * rendered and the register holding the literal.
+ */
+internal class MusicRingSite(val at: Int, val screen: Int, val length: Int) : MusicSite
+/**
+ * The note screen's own stop timer: the index of Timer.schedule, the register of the screen the task is built with, the
+ * low register of the delay pair and the screen's type.
+ */
+internal class MusicStopSite(val at: Int, val screen: Int, val length: Int, val screenType: String) : MusicSite
 /** The player's clip builder: the indexes of its song address and length parameters. */
 internal class MusicPlayerSite(val address: Int, val length: Int) : MusicSite
 
@@ -125,6 +144,63 @@ private fun Method.musicViewerSites(code: List<Instruction>): List<MusicViewerSi
     }
 }
 
+private fun Instruction.methodRef() = (this as? ReferenceInstruction)?.reference as? MethodReference
+
+private fun Method.musicStopSites(code: List<Instruction>): List<MusicStopSite> {
+    val targets by lazy { jumpTargets() }
+    return code.indices.mapNotNull { at ->
+        val call = code[at]
+        val ref = call.methodRef()
+        if (call.opcode != Opcode.INVOKE_VIRTUAL || ref == null || ref.definingClass != TIMER || ref.name != "schedule" ||
+            ref.parameterTypes.map { it.toString() } != listOf("Ljava/util/TimerTask;", "J")
+        ) {
+            return@mapNotNull null
+        }
+        val args = call as FiveRegisterInstruction
+        val load = code.getOrNull(at - 1) ?: return@mapNotNull null
+        if (load.opcode != Opcode.CONST_WIDE_16 || (load as WideLiteralInstruction).wideLiteral != STOCK_MS) return@mapNotNull null
+        val low = (load as OneRegisterInstruction).registerA
+        if (args.registerE != low || at in targets) return@mapNotNull null
+        // The task is built with the screen as its only argument, a few instructions earlier.
+        val init = (at - 2 downTo maxOf(0, at - 8)).firstOrNull {
+            val made = code[it].methodRef()
+            code[it].opcode == Opcode.INVOKE_DIRECT && made?.name == "<init>" && made.parameterTypes.size == 1 &&
+                (code[it] as FiveRegisterInstruction).registerC == args.registerD
+        } ?: return@mapNotNull null
+        MusicStopSite(at, (code[init] as FiveRegisterInstruction).registerD, low,
+            code[init].methodRef()!!.parameterTypes[0].toString())
+    }
+}
+
+private fun Method.musicRingSites(code: List<Instruction>): List<MusicRingSite> {
+    // Only a screen that holds a Note of its own can answer for the ring's length.
+    if (name != "render" || code.none { it.fieldRef()?.let { f -> f.definingClass == definingClass && f.type == NOTE } == true }) {
+        return emptyList()
+    }
+    val targets by lazy { jumpTargets() }
+    return code.indices.mapNotNull { at ->
+        val load = code[at]
+        if (load.opcode != Opcode.CONST_16 || (load as NarrowLiteralInstruction).narrowLiteral != STOCK_MS.toInt()) return@mapNotNull null
+        val value = (load as OneRegisterInstruction).registerA
+        val window = at + 1..minOf(at + 10, code.lastIndex)
+        val built = window.firstOrNull { code[it].opcode == Opcode.NEW_INSTANCE } ?: return@mapNotNull null
+        val type = (code[built] as ReferenceInstruction).reference.toString()
+        val puts = (built + 1..minOf(built + 12, code.lastIndex)).filter { code[it].fieldRef()?.definingClass == type }
+        val putAt = puts.firstOrNull {
+            code[it].opcode == Opcode.IPUT && code[it].fieldRef()?.type == "I" && (code[it] as TwoRegisterInstruction).registerA == value
+        } ?: return@mapNotNull null
+        // A ring button also takes a playing flag and a tap callback, which tells it from other 30000 holders.
+        val callback = (putAt + 1..minOf(putAt + 8, code.lastIndex)).any { code[it].fieldRef()?.type == FUNCTION0 }
+        if (!callback || puts.none { code[it].opcode == Opcode.IPUT_BOOLEAN }) return@mapNotNull null
+        if (value > 255 || putAt in targets || (at + 1 until putAt).any { code[it].writesRegister(value) }) return@mapNotNull null
+        val own = (at - 1 downTo maxOf(0, at - 20)).firstOrNull { code[it].fieldRef()?.definingClass == definingClass }
+            ?: return@mapNotNull null
+        val screen = (code[own] as? TwoRegisterInstruction)?.registerB ?: return@mapNotNull null
+        if ((own + 1 until putAt).any { code[it].writesRegister(screen) }) return@mapNotNull null
+        MusicRingSite(putAt, screen, value)
+    }
+}
+
 private fun Method.musicPlayerSite(): MusicPlayerSite? {
     if (definingClass != PLAYER || !AccessFlags.STATIC.isSet(accessFlags)) return null
     val types = parameterTypes.map { it.toString() }
@@ -137,18 +213,26 @@ private fun Method.musicPlayerSite(): MusicPlayerSite? {
 /** Every hook site this method has, empty when it has none. */
 internal fun Method.musicSites(): List<MusicSite> {
     val code = implementation?.instructions?.toList() ?: return emptyList()
-    return listOfNotNull(musicPostSite(code), musicPlayerSite()) + musicViewerSites(code)
+    return listOfNotNull(musicPostSite(code), musicPlayerSite()) + musicViewerSites(code) + musicRingSites(code) +
+        musicStopSites(code)
 }
 
 internal val musicNoteMethods = methodCheck { _, method -> method.musicSites().isNotEmpty() }
 
 /** The methods MUSIC_NOTE_LENGTH hooks, by their shape on the stock builds. scripts/compat/Extras.java's musicNoteLength mirrors it. */
 internal fun findMusicNoteLength(classes: Iterable<ClassDef>): List<Method> {
-    val found = musicNoteMethods.methods(classes)
+    val shaped = musicNoteMethods.methods(classes)
+    // One screen has the ring; a stop timer counts only when it is that same screen's.
+    val ring = shaped.singleOrNull { method -> method.musicSites().any { it is MusicRingSite } } ?: return emptyList()
+    // A method whose only sites are another screen's stop timers is not ours.
+    val found = shaped.filter { method ->
+        method.musicSites().any { it !is MusicStopSite || it.screenType == ring.definingClass }
+    }
+    val stops = found.flatMap { it.musicSites() }.filterIsInstance<MusicStopSite>().count { it.screenType == ring.definingClass }
     val post = found.filter { it.definingClass == CREATE_NOTE_TASK }
     val player = found.filter { it.definingClass == PLAYER }
     // The control needs its poster hook and its player hook on one build: without either, it hooks nothing.
-    return if (post.size == 1 && player.size == 1 && found.size > 2) found else emptyList()
+    return if (post.size == 1 && player.size == 1 && stops == 1 && found.size > 2) found else emptyList()
 }
 
 /** Checks a hook's stock shape before anything is changed, and refuses a shape it doesn't know. */
@@ -173,6 +257,18 @@ internal fun MutableMethod.injectMusicNoteLength() {
                 """,
                 site.putAt to """
                     invoke-static/range {v${site.card} .. v${site.card}}, $MUSIC_CARD_CALL
+                    move-result-wide v${site.length}
+                """,
+            )
+            is MusicRingSite -> listOf(
+                site.at to """
+                    invoke-static/range {v${site.screen} .. v${site.screen}}, $MUSIC_RING_CALL
+                    move-result v${site.length}
+                """,
+            )
+            is MusicStopSite -> listOf(
+                site.at to """
+                    invoke-static/range {v${site.screen} .. v${site.screen}}, $MUSIC_STOP_CALL
                     move-result-wide v${site.length}
                 """,
             )

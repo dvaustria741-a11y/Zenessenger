@@ -112,7 +112,9 @@ public final class NoteBubble {
             Object style = newStyle(loader, colors);
             Object current = slot.get(model);
             slot.set(model, withStyle(loader, current, style));
-            record("Attached to the last note: " + NoteBubbleStyle.formatColors(colors) + " at " + now());
+            record("Attached to the last note: " + NoteBubbleStyle.formatColors(colors) + " at " + now()
+                + (current == null ? " (the note had no presentation of its own; Messenger's defaults were used where it has them)"
+                    : " (kept the note's own presentation settings)"));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             failed("could not build it (" + error.getClass().getSimpleName() + ")");
             Settings.hookFailed(KEY, "Can't set the note bubble", error);
@@ -184,7 +186,33 @@ public final class NoteBubble {
             field.setAccessible(true);
             args[i] = field.get(current);
         }
+        if (current == null) {
+            Object made = withDefaults(type, params.length, args);
+            if (made != null) return made;
+        }
         return constructor.newInstance(args);
+    }
+
+    /**
+     * Kotlin's own "use the declared defaults" constructor: the same parameters, then an int saying which ones to default,
+     * then a marker. Asking it to default every parameter after the style gives Messenger's real default values instead of
+     * nulls it may not expect. Null when the class has no such constructor or it refuses, and the caller falls back.
+     */
+    private static Object withDefaults(Class<?> type, int count, Object[] args) {
+        for (Constructor<?> candidate : type.getConstructors()) {
+            Class<?>[] params = candidate.getParameterTypes();
+            if (params.length != count + 2 || !params[0].getName().equals(STYLE_CLASS) || params[count] != int.class
+                || !params[count + 1].getName().endsWith("DefaultConstructorMarker")) continue;
+            Object[] all = new Object[count + 2];
+            System.arraycopy(args, 0, all, 0, count);
+            all[count] = ((1 << count) - 1) & ~1;
+            try {
+                return candidate.newInstance(all);
+            } catch (ReflectiveOperationException | RuntimeException error) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private static Field fieldOfType(Class<?> owner, String typeName) {

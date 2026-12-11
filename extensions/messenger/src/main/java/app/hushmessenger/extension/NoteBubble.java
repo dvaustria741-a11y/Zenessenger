@@ -28,7 +28,7 @@ import java.util.WeakHashMap;
 /**
  * Note bubble. Your own gradient, direction, text color and a moving look for the bubble above your picture in Notes.
  *
- * Sending: the note's model (the one MusicNoteLength.onPost already receives, right before Messenger sends it) gets a
+ * Sending: the note's model, handed here right before Messenger sends it (the repository call in createNote), gets a
  * NotePresentation whose bubble style holds the picked colors. Messenger 588.1.0.66.98 sends that presentation to the
  * server on both of its send paths and draws it in LX/4ap as a static LinearGradient, but only for viewers whose account
  * has the presentation flag on; whether the server keeps arbitrary colors for an ordinary account is not verified.
@@ -82,8 +82,8 @@ public final class NoteBubble {
 
     // ---------------------------------------------------------------------------------------------------- sending
 
-    /** Called from MusicNoteLength.onPost with the note model about to be sent: swaps in a presentation with the picked bubble. */
-    static void onPost(Object model) {
+    /** Called from Messenger's code right before the note model is sent: swaps in a presentation with the picked bubble. */
+    public static void onPost(Object model) {
         try {
             if (model == null || !Settings.noteBubble()) return;
             int[] colors = savedColors();

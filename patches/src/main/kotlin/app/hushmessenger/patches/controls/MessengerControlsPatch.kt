@@ -177,7 +177,6 @@ internal fun MutableMethod.validateHook(hook: String) {
         EMOJI_DRAWER -> validateEmojiDrawer()
         INBOX_SEARCH_BAR -> validateSearchBar()
         LONGER_NOTES -> validateLongerNotes()
-        MUSIC_NOTE_LENGTH -> validateMusicNoteLength()
         NOTE_BUBBLE -> validateNoteBubble()
         EMOJI_SEARCH -> validateEmojiSearch()
         TAB_BADGES -> validateTabBadges()
@@ -364,7 +363,6 @@ internal fun injectControl(key: String, methods: Map<String, List<MutableMethod>
             EMOJI_DRAWER -> method.injectEmojiDrawer()
             INBOX_SEARCH_BAR -> method.injectSearchBar()
             LONGER_NOTES -> method.injectLongerNotes()
-            MUSIC_NOTE_LENGTH -> method.injectMusicNoteLength()
             NOTE_BUBBLE -> method.injectNoteBubble()
             EMOJI_SEARCH -> method.injectEmojiSearch()
             TAB_BADGES -> method.injectTabBadges()
@@ -809,9 +807,6 @@ val keepSearchBarPatch = controlPatch("inbox_search_bar", "Keep the search bar",
 @Suppress("unused")
 val longerNotesPatch = controlPatch("longer_notes", "Write longer notes",
     "Type more than 60 characters in a note.", "Inbox", LONGER_NOTES)
-@Suppress("unused")
-val musicNoteLengthPatch = controlPatch("music_note_length", "Music note length",
-    "Lets music notes play 60 seconds, 90 seconds or the full song instead of 30 seconds, for people who also have this patch.", "Inbox", MUSIC_NOTE_LENGTH)
 @Suppress("unused")
 val noteBubblePatch = controlPatch("note_bubble", "Note bubble",
     "Gives your notes a custom bubble: your own gradient colors, direction, text color and an animated look for people who also have this patch, with an editor on the New note screen.", "Inbox", NOTE_BUBBLE)

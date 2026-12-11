@@ -212,7 +212,6 @@ private fun findControlsIn(classes: Iterable<ClassDef>, community: CommunityInbo
     found.getValue(EMOJI_DRAWER).addAll(connectEmojiDrawer(scan.drawerReaders, scan.drawerAnchors, scan.drawerInterfaces))
     found.getValue(INBOX_SEARCH_BAR).addAll(connectSearchBar(scan.searchIconReaders, scan.searchIconAnchors))
     found.getValue(LONGER_NOTES).addAll(findLongerNotes(classes))
-    found.getValue(MUSIC_NOTE_LENGTH).addAll(findMusicNoteLength(classes))
     found.getValue(NOTE_BUBBLE).addAll(findNoteBubble(classes))
     found.getValue(EMOJI_SEARCH).addAll(findEmojiSearch(classes))
     found.getValue(TAB_BADGES).addAll(findTabBadges(classes))

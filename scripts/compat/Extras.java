@@ -1173,15 +1173,11 @@ final class Extras {
         return found.size() == 1 ? found : List.of();
     }
 
-    private static final String MUSIC_TASK = "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment$createNote$2;";
-    private static final String MUSIC_PLAYER = "Lcom/facebook/presence/note/music/player/NotesMusicGrootComponent$Companion;";
-    private static final String MUSIC_NOTE = "Lcom/facebook/presence/api/model/Note;";
-    private static final String MUSIC_TYPE = "Lcom/facebook/presence/api/model/NoteTypeEnum;";
-    private static final String STRING_TYPE = "Ljava/lang/String;";
+    private static final String BUBBLE_TASK = "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment$createNote$2;";
 
-    /** Whether the method sends the note model through the repository. Mirrors musicPostSite in MusicNoteLength.kt. */
-    private static boolean isMusicPost(Method method, List<Instruction> code) {
-        if (!MUSIC_TASK.equals(method.getDefiningClass()) || !"invokeSuspend".equals(method.getName())) return false;
+    /** Whether the method sends the note model through the repository. Mirrors bubblePostSite in NoteBubble.kt. */
+    private static boolean isBubblePost(Method method, List<Instruction> code) {
+        if (!BUBBLE_TASK.equals(method.getDefiningClass()) || !"invokeSuspend".equals(method.getName())) return false;
         String model = null;
         for (var i : code) {
             var field = noteField(i);
@@ -1200,173 +1196,11 @@ final class Extras {
         return at >= 0 && !mediaTargets(method).contains(at);
     }
 
-    /** Whether the instruction writes the register, as either half of a wide result. Mirrors writesRegister in MusicNoteLength.kt. */
-    private static boolean musicWrites(Instruction i, int register) {
-        if (!i.getOpcode().setsRegister() || !(i instanceof OneRegisterInstruction one)) return false;
-        return one.getRegisterA() == register || (i.getOpcode().setsWideRegister() && one.getRegisterA() + 1 == register);
-    }
-
-    /** How many viewer screens' literal 30000 the method stores into a new component. Mirrors musicViewerSites. */
-    private static int musicViewerSites(Method method, List<Instruction> code) {
-        int found = 0;
-        for (int at = 0; at < code.size(); at++) {
-            var load = code.get(at);
-            if (load.getOpcode() != Opcode.CONST_WIDE_16 || ((WideLiteralInstruction) load).getWideLiteral() != 30000L) continue;
-            int low = ((OneRegisterInstruction) load).getRegisterA();
-            int end = Math.min(at + 14, code.size() - 1);
-            int built = -1;
-            for (int i = at + 1; i <= end; i++) if (code.get(i).getOpcode() == Opcode.NEW_INSTANCE) { built = i; break; }
-            if (built < 0) continue;
-            String builtType = ((ReferenceInstruction) code.get(built)).getReference().toString();
-            int putAt = -1;
-            for (int i = at + 1; i <= end && putAt < 0; i++) {
-                var put = code.get(i);
-                var field = noteField(put);
-                if (put.getOpcode() == Opcode.IPUT_WIDE && field != null && field.getDefiningClass().equals(builtType)
-                    && "J".equals(field.getType()) && ((OneRegisterInstruction) put).getRegisterA() == low) putAt = i;
-            }
-            if (putAt < 0 || low > 255 || mediaTargets(method).contains(putAt)) continue;
-            boolean changed = false;
-            for (int i = at + 1; i < putAt; i++) if (musicWrites(code.get(i), low) || musicWrites(code.get(i), low + 1)) changed = true;
-            if (changed || !(code.get(putAt) instanceof TwoRegisterInstruction)) continue;
-            int readAt = -1;
-            for (int i = at - 1; i >= Math.max(0, at - 60); i--) {
-                var field = noteField(code.get(i));
-                if (field != null && MUSIC_NOTE.equals(field.getDefiningClass())) { readAt = i; break; }
-            }
-            if (readAt < 0 || !(code.get(readAt) instanceof TwoRegisterInstruction) || mediaTargets(method).contains(readAt)) continue;
-            found++;
-        }
-        return found;
-    }
-
-    /** Whether the method is the player's clip builder. Mirrors musicPlayerSite. */
-    private static boolean isMusicPlayer(Method method) {
-        if (!MUSIC_PLAYER.equals(method.getDefiningClass()) || !AccessFlags.STATIC.isSet(method.getAccessFlags())) return false;
-        var types = method.getParameterTypes();
-        if (types.size() != 7 || !"Ljava/lang/Integer;".contentEquals(types.get(2)) || !"I".contentEquals(types.get(6))) return false;
-        for (int i = 3; i < 6; i++) if (!STRING_TYPE.contentEquals(types.get(i))) return false;
-        return method.getImplementation() != null && method.getImplementation().getRegisterCount() - 1 <= 15;
-    }
-
-    private static MethodReference musicCall(Instruction i) {
-        return i instanceof ReferenceInstruction r && r.getReference() instanceof MethodReference m ? m : null;
-    }
-
-    /** The screen types of the method's own 30000 ms Timer schedules. Mirrors musicStopSites. */
-    private static List<String> musicStopScreens(Method method, List<Instruction> code) {
-        var screens = new ArrayList<String>();
-        for (int at = 1; at < code.size(); at++) {
-            var call = code.get(at);
-            var ref = musicCall(call);
-            if (call.getOpcode() != Opcode.INVOKE_VIRTUAL || ref == null || !"Ljava/util/Timer;".equals(ref.getDefiningClass())
-                || !"schedule".equals(ref.getName()) || ref.getParameterTypes().size() != 2
-                || !"Ljava/util/TimerTask;".contentEquals(ref.getParameterTypes().get(0))
-                || !"J".contentEquals(ref.getParameterTypes().get(1))) continue;
-            var args = (FiveRegisterInstruction) call;
-            var load = code.get(at - 1);
-            if (load.getOpcode() != Opcode.CONST_WIDE_16 || ((WideLiteralInstruction) load).getWideLiteral() != 30000L) continue;
-            if (args.getRegisterE() != ((OneRegisterInstruction) load).getRegisterA() || mediaTargets(method).contains(at)) continue;
-            for (int i = at - 2; i >= Math.max(0, at - 8); i--) {
-                var made = musicCall(code.get(i));
-                if (code.get(i).getOpcode() == Opcode.INVOKE_DIRECT && made != null && "<init>".equals(made.getName())
-                    && made.getParameterTypes().size() == 1
-                    && ((FiveRegisterInstruction) code.get(i)).getRegisterC() == args.getRegisterD()) {
-                    screens.add(made.getParameterTypes().get(0).toString());
-                    break;
-                }
-            }
-        }
-        return screens;
-    }
-
-    /** How many ring buttons the screen's render hands the literal 30000. Mirrors musicRingSites. */
-    private static int musicRingSites(Method method, List<Instruction> code) {
-        String own = method.getDefiningClass();
-        if (!"render".equals(method.getName()) || code.stream().noneMatch(i -> {
-            var f = noteField(i);
-            return f != null && own.equals(f.getDefiningClass()) && MUSIC_NOTE.equals(f.getType());
-        })) return 0;
-        int found = 0;
-        for (int at = 0; at < code.size(); at++) {
-            var load = code.get(at);
-            if (load.getOpcode() != Opcode.CONST_16 || ((NarrowLiteralInstruction) load).getNarrowLiteral() != 30000) continue;
-            int value = ((OneRegisterInstruction) load).getRegisterA();
-            int built = -1;
-            for (int i = at + 1; i <= Math.min(at + 10, code.size() - 1); i++) {
-                if (code.get(i).getOpcode() == Opcode.NEW_INSTANCE) { built = i; break; }
-            }
-            if (built < 0) continue;
-            String type = ((ReferenceInstruction) code.get(built)).getReference().toString();
-            int putAt = -1;
-            boolean flag = false;
-            for (int i = built + 1; i <= Math.min(built + 12, code.size() - 1); i++) {
-                var f = noteField(code.get(i));
-                if (f == null || !type.equals(f.getDefiningClass())) continue;
-                if (code.get(i).getOpcode() == Opcode.IPUT_BOOLEAN) flag = true;
-                if (putAt < 0 && code.get(i).getOpcode() == Opcode.IPUT && "I".equals(f.getType())
-                    && ((TwoRegisterInstruction) code.get(i)).getRegisterA() == value) putAt = i;
-            }
-            if (putAt < 0 || !flag) continue;
-            boolean callback = false;
-            for (int i = putAt + 1; i <= Math.min(putAt + 8, code.size() - 1); i++) {
-                var f = noteField(code.get(i));
-                if (f != null && "Lkotlin/jvm/functions/Function0;".equals(f.getType())) callback = true;
-            }
-            if (!callback || value > 255 || mediaTargets(method).contains(putAt)) continue;
-            boolean changed = false;
-            for (int i = at + 1; i < putAt; i++) if (musicWrites(code.get(i), value)) changed = true;
-            if (changed) continue;
-            int ownAt = -1;
-            for (int i = at - 1; i >= Math.max(0, at - 20); i--) {
-                var f = noteField(code.get(i));
-                if (f != null && own.equals(f.getDefiningClass())) { ownAt = i; break; }
-            }
-            if (ownAt < 0 || !(code.get(ownAt) instanceof TwoRegisterInstruction two)) continue;
-            boolean lost = false;
-            for (int i = ownAt + 1; i < putAt; i++) if (musicWrites(code.get(i), two.getRegisterB())) lost = true;
-            if (!lost) found++;
-        }
-        return found;
-    }
-
-    private static int musicSiteCount(Method method) {
-        if (method.getImplementation() == null) return 0;
-        var code = instructions(method);
-        return (isMusicPost(method, code) ? 1 : 0) + (isMusicPlayer(method) ? 1 : 0) + musicViewerSites(method, code)
-            + musicRingSites(method, code) + musicStopScreens(method, code).size();
-    }
-
-    /** music_note_length: the methods the control hooks. Mirrors findMusicNoteLength in MusicNoteLength.kt. */
-    static List<Method> musicNoteLength(List<ClassDef> classes) {
-        var found = new ArrayList<Method>();
-        var shaped = new ArrayList<Method>();
-        var rings = new ArrayList<Method>();
-        for (var cls : classes) for (var method : cls.getMethods()) {
-            if (musicSiteCount(method) == 0) continue;
-            shaped.add(method);
-            if (musicRingSites(method, instructions(method)) > 0) rings.add(method);
-        }
-        if (rings.size() != 1) return found;
-        String screen = rings.get(0).getDefiningClass();
-        int posts = 0, players = 0, stops = 0;
-        for (var method : shaped) {
-            var code = instructions(method);
-            var screens = musicStopScreens(method, code);
-            // A method whose only sites are another screen's stop timers is not ours.
-            if (musicSiteCount(method) == screens.size() && !screens.contains(screen)) continue;
-            stops += (int) screens.stream().filter(screen::equals).count();
-            found.add(method);
-            if (MUSIC_TASK.equals(method.getDefiningClass())) posts++;
-            if (MUSIC_PLAYER.equals(method.getDefiningClass())) players++;
-        }
-        return posts == 1 && players == 1 && stops == 1 && found.size() > 2 ? found : new ArrayList<>();
-    }
-
     /** note_bubble: the methods the control hooks. Mirrors findNoteBubble in NoteBubble.kt. */
     static List<Method> noteBubble(List<ClassDef> classes) {
         var draws = new ArrayList<Method>();
         var screens = new ArrayList<Method>();
+        var posts = new ArrayList<Method>();
         for (var cls : classes) {
             boolean bubble = "Landroid/graphics/drawable/Drawable;".equals(cls.getSuperclass());
             boolean styled = false;
@@ -1374,7 +1208,9 @@ final class Extras {
                 if ("Lcom/facebook/presence/note/presentation/models/NoteBubbleStyle;".equals(field.getType())) styled = true;
             }
             for (var method : cls.getMethods()) {
-                if (method.getImplementation() == null || AccessFlags.STATIC.isSet(method.getAccessFlags())) continue;
+                if (method.getImplementation() == null) continue;
+                if (isBubblePost(method, instructions(method))) posts.add(method);
+                if (AccessFlags.STATIC.isSet(method.getAccessFlags())) continue;
                 var types = method.getParameterTypes().stream().map(Object::toString).toList();
                 if (styled && "draw".equals(method.getName()) && "V".equals(method.getReturnType())
                     && types.equals(List.of("Landroid/graphics/Canvas;")) && drawsPaths(method)) {
@@ -1387,9 +1223,10 @@ final class Extras {
                 }
             }
         }
-        if (draws.size() != 1 || screens.size() != 1) return new ArrayList<>();
+        if (draws.size() != 1 || screens.size() != 1 || posts.size() != 1) return new ArrayList<>();
         var found = new ArrayList<Method>(draws);
         found.addAll(screens);
+        found.addAll(posts);
         return found;
     }
 

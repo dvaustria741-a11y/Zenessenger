@@ -981,8 +981,6 @@ confirm_strangers.title	Preguntar antes de escribir a desconocidos
 confirm_strangers.description	Retiene el primer envío en un chat con alguien que no es tu amigo y te pide que vuelvas a tocar Enviar. Un segundo toque en 5 segundos lo envía como solicitud de mensaje. Los grupos, las páginas y los chats donde te han escrito se envían al momento.
 longer_notes.title	Escribir notas más largas
 longer_notes.description	Permite escribir hasta 600 caracteres en una nota en lugar de 60. Facebook decide si una nota larga se publica.
-music_note_length.title	
-music_note_length.description	
 note_bubble.title	
 note_bubble.description	
 chat_preview.title	Vista previa de chats al mantener presionado
@@ -1225,9 +1223,3 @@ ios_bars.title	Barras del chat translúcidas
 ios_bars.description	La barra de arriba del chat y la caja de mensajes se vuelven translúcidas, con los mensajes pasando por debajo y asomando borrosos, como lo hacen las barras de un iPhone. Necesita Android 12 o posterior.
 refresh_rate.title	Frecuencia de actualización de la pantalla
 refresh_rate.description	Pide a la pantalla la frecuencia de actualización que elijas abajo cada vez que se abre una pantalla de Messenger, como 60 Hz para ahorrar batería o la más rápida de tu pantalla para un desplazamiento más fluido. El teléfono aún puede ignorarla, por ejemplo en modo de ahorro de energía o cuando su propio ajuste de fluidez de movimiento limita la frecuencia.
-music_note_length_30	
-music_note_length_60	
-music_note_length_90	
-music_note_length_full	
-music_note_length_picked	
-music_note_length_help	

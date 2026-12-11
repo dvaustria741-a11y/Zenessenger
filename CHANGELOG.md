@@ -4,8 +4,7 @@
 
 ### New
 
-- `Music note length` is a new switch under Inbox with four lengths for music notes you post: 30 seconds, 60, 90 or the full song. The length rides in the note as an invisible marker, so only people who also use HushMessenger hear it. Everyone else still hears 30 seconds. Whether Facebook keeps the marker, and whether the song file is longer than 30 seconds, still has to be checked with two accounts. Experimental.
-- `Note bubble` is a new switch under Inbox with an editor for your note's bubble: two to four gradient colors, a direction, the text color and an animated look. The editor opens full screen from a new Aa button on the New note screen, so it needs no trip to HushMessenger's settings. The colors go out with your note, so people without HushMessenger see them when Facebook allows it, and only people with HushMessenger see the animation. It needs `Music note length` in the patch too, since the bubble goes out through that send hook. Not confirmed on a phone yet.
+- `Note bubble` is a new switch under Inbox with an editor for your note's bubble: two to four gradient colors, a direction, the text color and an animated look. The editor opens full screen from a new Aa button on the New note screen, so it needs no trip to HushMessenger's settings. The colors go out with your note, so people without HushMessenger see them when Facebook allows it, and only people with HushMessenger see the animation. Not confirmed on a phone yet.
 - `Settings language` is a new row under Appearance on the App tab. Pick one of the nine languages the settings come in, and HushMessenger's screens and its own messages switch to it while Messenger keeps its own. It starts on `Same as Messenger`. Saved choice files leave it out, so a phone you restore them on keeps its own pick. Refs #281.
 - Photos, voice messages and videos kept in the message log have Save and Delete buttons now. Save writes the file wherever you pick, and Delete takes it out of the log with an Undo right there in case you tapped it by mistake. A playing voice message or video also gets a bar you can drag to jump around in it. Refs #289.
 - The message log's settings say how much room its kept photos, videos and voice messages take, with a `Delete kept media` button under that line. One tap frees the room and the messages keep their words. Undo puts the files back if you change your mind. Refs #338.
@@ -16,7 +15,6 @@
 
 ### Changed and fixed
 
-- `Music note length` ends a received note's song at the length it asks for now. Messenger pauses a note's song with a timer set when the note's screen is built, and only the player's length argument had been changed, so a 60 second note was still cut off at 30. The player's argument is not used on that path at all. The build workflow also compiles the patch bundle from the commit's source now (`mpp_path` is `build` by default). Before, it applied a bundle that was frozen before this switch existed, so the switch and its hooks were not in the patched app.
 - The message log's `Unsent` filter shows from the start now. It used to turn up only after something had been unsent, so it looked like it was missing. Refs #272.
 - `See-through tab bar` on Frosted really blurs the chats behind the floating tab bar now, on Android 12 and newer. Before, Frosted was only the most solid of the four levels. Refs #277.
 - The `Facebook package to open` option of `Clone install under another package name` gives HushFacebook's clone (com.facebook.katana.hush) as its example now. The old example didn't match it. Refs #283.

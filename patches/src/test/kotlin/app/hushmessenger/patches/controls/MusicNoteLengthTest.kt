@@ -34,6 +34,7 @@ private fun mnPostBody(params: String = MN_INIT_PARAMS, registers: String = "{v1
     iget-object v8, p0, $MN_TASK->${'$'}noteMutatorModel:$MN_MODEL
     new-instance v8, $MN_MODEL
     invoke-direct/range $registers, $MN_MODEL-><init>($params)V
+    invoke-interface/range {v17 .. v22}, Lcom/facebook/presence/note/repository/NotesRepository;->Fkq(Lcom/facebook/analytics/structuredlogger/enums/MsgrNoteEntryPoint;${MN_MODEL}Lcom/facebook/presence/note/settings/model/NotesAudienceControlType;${MN_STR}LX/5Bx;)Ljava/lang/Object;
     return-object v8
 """.trimIndent()
 
@@ -72,13 +73,13 @@ class MusicNoteLengthTest {
         assertEquals(expected, mirroredControls(musicNoteLengthFixture()).getValue(MUSIC_NOTE_LENGTH).map { it.hookId() }.toSet())
     }
 
-    @Test fun thePostHookPassesTheTypeThroughToTheText() {
+    @Test fun thePostHookTakesTheModelRightBeforeItIsSent() {
         val method = musicNoteLengthFixture().mnMethod(SYNTHETIC_MUSIC_POST)
         method.injectMusicNoteLength()
         val code = method.implementation!!.instructions.toList()
         val call = code.first { it.opcode == Opcode.INVOKE_STATIC_RANGE }
-        assertTrue((call as ReferenceInstruction).reference.toString().contains("MusicNoteLength;->onPost("))
-        assertEquals(Opcode.MOVE_RESULT_OBJECT, code[code.indexOf(call) + 1].opcode)
+        assertTrue((call as ReferenceInstruction).reference.toString().endsWith("MusicNoteLength;->onPost(Ljava/lang/Object;)V"))
+        assertEquals(Opcode.INVOKE_INTERFACE_RANGE, code[code.indexOf(call) + 1].opcode)
     }
 
     @Test fun theViewerHookGoesBeforeTheNoteIsRead() {
@@ -118,7 +119,8 @@ class MusicNoteLengthTest {
     }
 
     @Test fun aChangedPostCallIsRefused() {
-        val changed = listOf(fixtureClass(MN_TASK, listOf(mnMethod(SYNTHETIC_MUSIC_POST, mnPostBody(registers = "{v17 .. v44}"), 46))))
+        val body = mnPostBody().replace("NotesRepository;->", "OtherRepository;->")
+        val changed = listOf(fixtureClass(MN_TASK, listOf(mnMethod(SYNTHETIC_MUSIC_POST, body, 46))))
         assertTrue(changed.flatMap { it.methods }.single().musicSites().isEmpty())
     }
 

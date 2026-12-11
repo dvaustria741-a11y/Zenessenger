@@ -53,21 +53,14 @@ def post_site(cls, method):
     model = next((m.group(1) for _, _, o in code if (m := re.search(r"->\$noteMutatorModel (L[^;]+;)", o))), None)
     if model is None:
         return None
-    calls = [(off, o) for off, n, o in code if n.startswith("invoke-direct/range") and f"{model}-><init>(" in o]
+    calls = [(off, o) for off, n, o in code if n == "invoke-interface/range"
+             and "Lcom/facebook/presence/note/repository/NotesRepository;->" in o
+             and split_params(o[o.rindex("->"):].split("->")[1][o[o.rindex("->"):].split("->")[1].index("("):])[1:2] == [model]]
     if len(calls) != 1:
         return None
     off, out = calls[0]
-    params = split_params(out[out.index("<init>") + 6:out.index(")V") + 2])
-    regs = re.search(r"v(\d+) \.\.\. v(\d+)", out)
-    words = 1 + sum(2 if p in ("J", "D") else 1 for p in params)
-    if int(regs.group(2)) - int(regs.group(1)) + 1 != words or len(params) < 11:
-        return None
-    if params[1] != NOTE_TYPE or params[10] != STRING:
-        return None
-    if any(not params[i].startswith("L") or params[i] == STRING for i in range(10)):
-        return None
-    start = int(regs.group(1))
-    return {"at": f"0x{off:04x}", "range": f"v{start + 2}..v{start + 11}"}
+    start = int(re.search(r"v(\d+) \.\.\. v(\d+)", out).group(1))
+    return {"at": f"0x{off:04x}", "model_register": f"v{start + 2}"}
 
 
 def viewer_sites(cls, method):

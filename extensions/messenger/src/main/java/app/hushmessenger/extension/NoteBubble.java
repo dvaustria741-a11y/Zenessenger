@@ -15,8 +15,10 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -265,7 +267,8 @@ public final class NoteBubble {
         try {
             Activity activity = activityOf(root.getContext());
             if (activity == null || !root.isAttachedToWindow()) return;
-            ViewGroup host = root instanceof FrameLayout ? (ViewGroup) root : activity.findViewById(android.R.id.content);
+            // Always the window's own content frame: it sits above the screen, so nothing inside the screen can take the tap.
+            ViewGroup host = activity.findViewById(android.R.id.content);
             if (host == null || host.findViewWithTag(BUTTON_TAG) != null) return;
             TextView button = new TextView(activity);
             button.setTag(BUTTON_TAG);
@@ -279,7 +282,9 @@ public final class NoteBubble {
             disc.setColor(0xFF2F3438);
             button.setBackground(disc);
             button.setContentDescription("Edit note bubble");
-            button.setOnClickListener(clicked -> activity.startActivity(new Intent(activity, NoteBubbleActivity.class)));
+            button.setClickable(true);
+            button.setFocusable(true);
+            button.setOnClickListener(clicked -> open(activity));
             float density = activity.getResources().getDisplayMetrics().density;
             int size = Math.round(BUTTON_SIZE_DP * density);
             int width = activity.getResources().getDisplayMetrics().widthPixels;
@@ -287,18 +292,51 @@ public final class NoteBubble {
             params.topMargin = Math.round(BUTTON_TOP_DP * density);
             params.rightMargin = Math.round(width * BUTTON_END_FRACTION);
             host.addView(button, params);
-            if (host != root) {
-                root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                    @Override public void onViewAttachedToWindow(View view) { }
+            button.setElevation(8 * density);
+            // The button belongs to the New note screen: it hides while another screen sits over it and goes with it.
+            ViewTreeObserver.OnPreDrawListener follow = () -> {
+                button.setVisibility(onTop(host, root, button) ? View.VISIBLE : View.GONE);
+                return true;
+            };
+            host.getViewTreeObserver().addOnPreDrawListener(follow);
+            root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View view) { }
 
-                    @Override public void onViewDetachedFromWindow(View view) {
-                        host.removeView(button);
-                        root.removeOnAttachStateChangeListener(this);
-                    }
-                });
-            }
+                @Override public void onViewDetachedFromWindow(View view) {
+                    host.removeView(button);
+                    if (host.getViewTreeObserver().isAlive()) host.getViewTreeObserver().removeOnPreDrawListener(follow);
+                    root.removeOnAttachStateChangeListener(this);
+                }
+            });
         } catch (RuntimeException | LinkageError error) {
             Settings.hookFailed(KEY, "Can't add the note bubble button", error);
+        }
+    }
+
+    /** Whether nothing visible sits over the screen's branch of the host. A screen outside the host counts as on top. */
+    private static boolean onTop(ViewGroup host, View root, View button) {
+        View branch = root;
+        while (branch.getParent() != host && branch.getParent() instanceof View) branch = (View) branch.getParent();
+        if (branch.getParent() != host) return true;
+        for (int i = host.indexOfChild(branch) + 1; i < host.getChildCount(); i++) {
+            View above = host.getChildAt(i);
+            if (above != button && above.getVisibility() == View.VISIBLE) return false;
+        }
+        return true;
+    }
+
+    /** Opens the editor, and says on screen why when it can't: a tap that does nothing hides which step failed. */
+    private static void open(Activity activity) {
+        try {
+            Intent intent = new Intent().setClassName(activity.getPackageName(), NoteBubbleActivity.class.getName());
+            if (activity.getPackageManager().resolveActivity(intent, 0) == null) {
+                Toast.makeText(activity, "The bubble editor isn't in this install", Toast.LENGTH_LONG).show();
+                return;
+            }
+            activity.startActivity(intent);
+        } catch (RuntimeException | LinkageError error) {
+            Toast.makeText(activity, "Can't open the bubble editor: " + error.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
+            Settings.hookFailed(KEY, "Can't open the note bubble editor", error);
         }
     }
 

@@ -1,13 +1,28 @@
 package app.hushmessenger.extension;
 
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.widget.Toast;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.Collections;
+import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Music note length. Messenger plays every music note for 30 seconds and nothing the poster picks travels with the note,
@@ -118,22 +133,70 @@ public final class MusicNoteLength {
         }
     });
 
-    /** DEBUG BUILD: every step of the music note path is logged (tag HushMessenger) and shown as a short toast. */
-    private static final boolean TRACE = true;
-    private static final boolean TRACE_TOASTS = true;
+    /** DEBUG BUILD: every step goes to logcat and to Download/zen-musicnote.txt, which needs no root to read. */
+    private static final String LOG_FILE = "zen-musicnote.txt";
+    private static final ExecutorService logWriter = Executors.newSingleThreadExecutor();
+    // The three below are touched only on logWriter's thread.
+    private static Uri logUri;
+    private static String lastLine;
+    private static boolean announced;
 
     private static void trace(String step, String message) {
-        if (!TRACE) return;
         final String line = step + " " + message;
         android.util.Log.i("HushMessenger", "MusicNote " + line);
-        if (!TRACE_TOASTS) return;
+        final long at = System.currentTimeMillis();
+        logWriter.execute(() -> append(at, line));
+    }
+
+    private static void append(long at, String line) {
+        Context context = Settings.appContext;
+        if (context == null || Build.VERSION.SDK_INT < 29 || line.equals(lastLine)) return;
         try {
-            final Context context = Settings.appContext;
-            if (context == null) return;
-            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(context, line, Toast.LENGTH_SHORT).show());
-        } catch (RuntimeException | LinkageError ignored) {
-            // A trace must never break the hook it describes.
+            ContentResolver resolver = context.getContentResolver();
+            if (logUri == null) logUri = openLog(resolver);
+            try (OutputStream out = resolver.openOutputStream(logUri, "wa")) {
+                String stamp = new SimpleDateFormat("HH:mm:ss.SSS ", Locale.ROOT).format(new Date(at));
+                out.write((stamp + line + "\n").getBytes(StandardCharsets.UTF_8));
+            }
+            lastLine = line;
+            announce(context, "Music note log: Download/" + LOG_FILE);
+        } catch (Exception error) {
+            // A trace must never break the app; say once why there is no file.
+            logUri = null;
+            announce(context, "Log failed: " + error.getClass().getSimpleName());
         }
+    }
+
+    private static Uri openLog(ContentResolver resolver) throws IOException {
+        Uri downloads = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+        try (Cursor found = resolver.query(downloads, new String[] {MediaStore.MediaColumns._ID},
+                MediaStore.MediaColumns.DISPLAY_NAME + "=?", new String[] {LOG_FILE}, null)) {
+            if (found != null && found.moveToFirst()) return ContentUris.withAppendedId(downloads, found.getLong(0));
+        }
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, LOG_FILE);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+        Uri created = resolver.insert(downloads, values);
+        if (created == null) throw new IOException("insert returned null");
+        return created;
+    }
+
+    private static void announce(Context context, String message) {
+        if (announced) return;
+        announced = true;
+        new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show());
+    }
+
+    /** The whole text with everything outside printable ASCII as \\uXXXX, so invisible markers show. */
+    private static String visible(String text) {
+        if (text == null) return "null";
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= 32 && c < 127) out.append(c);
+            else out.append(String.format(Locale.ROOT, "\\u%04X", (int) c));
+        }
+        return out.toString();
     }
 
     /** The length of a text and its last four characters in hex, so an invisible marker can be seen. */
@@ -141,7 +204,7 @@ public final class MusicNoteLength {
         if (text == null) return "null";
         StringBuilder out = new StringBuilder("len=").append(text.length()).append(" tail=");
         for (int i = Math.max(0, text.length() - 4); i < text.length(); i++) {
-            out.append(String.format(java.util.Locale.ROOT, "%04X ", (int) text.charAt(i)));
+            out.append(String.format(Locale.ROOT, "%04X ", (int) text.charAt(i)));
         }
         return out.toString().trim();
     }
@@ -190,7 +253,7 @@ public final class MusicNoteLength {
             int length = lengthOf(text, 0);
             if (length == 0) lengths.remove(song);
             else lengths.put(song, length);
-            trace("MN2 view", "song=" + shortId(song) + " text(" + tail(text) + ") asked=" + length + "ms");
+            trace("MN2 view", "song=" + shortId(song) + " text(" + tail(text) + ") asked=" + length + "ms full=[" + visible(text) + "]");
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             Settings.hookFailed(KEY, "Can't read the music note length", error);
         }

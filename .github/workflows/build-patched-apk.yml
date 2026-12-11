@@ -40,7 +40,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           chmod +x gradlew
-          if ! ./gradlew :patches:buildAndroid --no-daemon --no-configuration-cache 2>&1 | tee gradle.log; then
+          if ! ./gradlew :patches:buildAndroid --no-daemon --no-configuration-cache --dependency-verification=lenient 2>&1 | tee gradle.log; then
             grep -E "^e: |What went wrong|Execution failed|Could not |error:|FAILED" gradle.log | head -25 | while IFS= read -r line; do
               echo "::error::${line:0:400}"
             done

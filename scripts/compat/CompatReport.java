@@ -174,6 +174,7 @@ public class CompatReport {
         PATCHES.put("Keep the search bar", List.of("inbox_search_bar"));
         PATCHES.put("Write longer notes", List.of("longer_notes"));
         PATCHES.put("Note bubble", List.of("note_bubble"));
+        PATCHES.put("Lyrics on music notes", List.of("note_lyrics"));
         PATCHES.put("Preview chats on long press", List.of("chat_preview"));
         PATCHES.put("Bigger chat preview", List.of("chat_preview_size"));
         PATCHES.put("Keep taps in the chat preview", List.of("chat_preview_size", "hidden_chat_list", "hidden_chat_row", "hidden_chat_tap"));

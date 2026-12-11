@@ -983,6 +983,8 @@ longer_notes.title	撰寫較長的便利貼
 longer_notes.description	讓便利貼最多可輸入 600 個字元，而不是 60 個。較長的便利貼能否發布由 Facebook 決定。
 note_bubble.title	
 note_bubble.description	
+note_lyrics.title	音樂便利貼歌詞
+note_lyrics.description	加入歌曲到便利貼時，一律顯示歌詞選擇器。歌詞是否會傳到看到你便利貼的人，由 Facebook 決定。
 chat_preview.title	長按預覽聊天室
 chat_preview.description	長按聊天室，就能在 Messenger 內建的預覽中快速看一眼，下方附上聊天室選單，不必開啟聊天室。
 chat_preview_size.title	放大聊天室預覽

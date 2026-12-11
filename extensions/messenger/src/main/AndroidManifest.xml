@@ -19,6 +19,7 @@
         <meta-data android:name="hush.feature.confirm_strangers" android:value="true" />
         <meta-data android:name="hush.feature.longer_notes" android:value="true" />
         <meta-data android:name="hush.feature.note_bubble" android:value="true" />
+        <meta-data android:name="hush.feature.note_lyrics" android:value="true" />
         <meta-data android:name="hush.feature.chat_preview" android:value="true" />
         <meta-data android:name="hush.feature.chat_preview_size" android:value="true" />
         <meta-data android:name="hush.feature.chat_preview_taps" android:value="true" />

@@ -983,6 +983,8 @@ longer_notes.title	По-дълги бележки
 longer_notes.description	Позволява в бележката да има до 600 знака вместо 60. Facebook решава дали дългата бележка ще мине.
 note_bubble.title	
 note_bubble.description	
+note_lyrics.title	Текстове на музикални бележки
+note_lyrics.description	Винаги показва избора на текст, когато добавите песен към бележка. Facebook решава дали текстът стига до хората, които виждат бележката ви.
 chat_preview.title	Преглед на чат при задържане
 chat_preview.description	Докоснете и задръжте чат, за да надникнете в него в собствения преглед на Messenger, с менюто на чата под него, без да отваряте чата.
 chat_preview_size.title	По-голям преглед на чата

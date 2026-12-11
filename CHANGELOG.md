@@ -4,6 +4,7 @@
 
 ### New
 
+- `Lyrics on music notes` is a new switch under Inbox. It makes the music note editor always offer the lyrics picker when you add a song, by turning on the boolean Messenger passes when it builds that editor. Whether the lyrics reach the people who see your note is Facebook's call. Hooked on the 588.1.0.66.98 family only and not confirmed on a phone yet.
 - `Note bubble` is a new switch under Inbox with an editor for your note's bubble: two to four gradient colors, a direction, the text color and an animated look. The editor opens full screen from a new Aa button in the row of round buttons under your picture on the New note screen, so it needs no trip to HushMessenger's settings. The colors go out with your note, so people without HushMessenger see them when Facebook allows it, and only people with HushMessenger see the animation. Not confirmed on a phone yet.
 - `Settings language` is a new row under Appearance on the App tab. Pick one of the nine languages the settings come in, and HushMessenger's screens and its own messages switch to it while Messenger keeps its own. It starts on `Same as Messenger`. Saved choice files leave it out, so a phone you restore them on keeps its own pick. Refs #281.
 - Photos, voice messages and videos kept in the message log have Save and Delete buttons now. Save writes the file wherever you pick, and Delete takes it out of the log with an Undo right there in case you tapped it by mistake. A playing voice message or video also gets a bar you can drag to jump around in it. Refs #289.

@@ -290,6 +290,9 @@ internal val PROFILE_347617503 = ControlProfile(
             "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment\$createNote\$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;",
             "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment;->onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V",
         ),
+        "note_lyrics" to setOf(
+            "Lcom/facebook/presence/note/music/snippeteditor/MusicNotesSnippetEditorFragment;->A03(LX/2lG;LX/8eU;Lcom/facebook/presence/note/music/lyrics/LyricsEntry;Lcom/facebook/presence/note/music/musicpicker/model/MusicData;Ljava/lang/Integer;Ljava/lang/Long;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;JZZ)Lcom/facebook/presence/note/music/snippeteditor/MusicNotesSnippetEditorFragment;",
+        ),
         "nearby_scans" to setOf(
             "LX/34A;->A03(Z)Ljava/util/ArrayList;",
             "Lcom/facebook/location/foreground/ForegroundLocationFrameworkController;->A04(Landroid/content/Context;Lcom/facebook/auth/usersession/FbUserSession;Lcom/facebook/location/foreground/ForegroundLocationFrameworkController;J)V",

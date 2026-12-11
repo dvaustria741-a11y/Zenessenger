@@ -1172,4 +1172,97 @@ final class Extras {
         for (var cls : classes) for (var method : cls.getMethods()) if (isMarkThreadsHandler(method)) found.add(method);
         return found.size() == 1 ? found : List.of();
     }
+
+    private static final String MUSIC_TASK = "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment$createNote$2;";
+    private static final String MUSIC_PLAYER = "Lcom/facebook/presence/note/music/player/NotesMusicGrootComponent$Companion;";
+    private static final String MUSIC_NOTE = "Lcom/facebook/presence/api/model/Note;";
+    private static final String MUSIC_TYPE = "Lcom/facebook/presence/api/model/NoteTypeEnum;";
+    private static final String STRING_TYPE = "Ljava/lang/String;";
+
+    /** Whether the method builds the sent note model right after its text. Mirrors musicPostSite in MusicNoteLength.kt. */
+    private static boolean isMusicPost(Method method, List<Instruction> code) {
+        if (!MUSIC_TASK.equals(method.getDefiningClass()) || !"invokeSuspend".equals(method.getName())) return false;
+        String model = null;
+        for (var i : code) {
+            var field = noteField(i);
+            if (field != null && "$noteMutatorModel".equals(field.getName())) { model = field.getType(); break; }
+        }
+        if (model == null) return false;
+        int at = -1;
+        for (int index = 0; index < code.size(); index++) {
+            var call = code.get(index);
+            if (call.getOpcode() != Opcode.INVOKE_DIRECT_RANGE || !(((ReferenceInstruction) call).getReference() instanceof MethodReference ref)) continue;
+            if (!"<init>".equals(ref.getName()) || !model.equals(ref.getDefiningClass())) continue;
+            if (at >= 0) return false;
+            at = index;
+        }
+        if (at < 0) return false;
+        var call = (RegisterRangeInstruction) code.get(at);
+        var params = ((MethodReference) ((ReferenceInstruction) call).getReference()).getParameterTypes();
+        int words = 1;
+        for (var type : params) words += "J".contentEquals(type) || "D".contentEquals(type) ? 2 : 1;
+        if (call.getRegisterCount() != words || params.size() < 11) return false;
+        if (!MUSIC_TYPE.contentEquals(params.get(1)) || !STRING_TYPE.contentEquals(params.get(10))) return false;
+        for (int i = 0; i <= 9; i++) if (params.get(i).charAt(0) != 'L' || STRING_TYPE.contentEquals(params.get(i))) return false;
+        return !mediaTargets(method).contains(at);
+    }
+
+    /** How many viewer screens' literal 30000 the method stores into a new component. Mirrors musicViewerSites. */
+    private static int musicViewerSites(Method method, List<Instruction> code) {
+        int found = 0;
+        for (int at = 0; at < code.size(); at++) {
+            var load = code.get(at);
+            if (load.getOpcode() != Opcode.CONST_WIDE_16 || ((WideLiteralInstruction) load).getWideLiteral() != 30000L) continue;
+            int low = ((OneRegisterInstruction) load).getRegisterA();
+            int end = Math.min(at + 14, code.size() - 1);
+            int built = -1;
+            for (int i = at + 1; i <= end; i++) if (code.get(i).getOpcode() == Opcode.NEW_INSTANCE) { built = i; break; }
+            if (built < 0) continue;
+            String builtType = ((ReferenceInstruction) code.get(built)).getReference().toString();
+            boolean stored = false;
+            for (int i = at + 1; i <= end; i++) {
+                var put = code.get(i);
+                var field = noteField(put);
+                if (put.getOpcode() == Opcode.IPUT_WIDE && field != null && field.getDefiningClass().equals(builtType)
+                    && "J".equals(field.getType()) && ((OneRegisterInstruction) put).getRegisterA() == low) stored = true;
+            }
+            if (!stored) continue;
+            int readAt = -1;
+            for (int i = at - 1; i >= Math.max(0, at - 60); i--) {
+                var field = noteField(code.get(i));
+                if (field != null && MUSIC_NOTE.equals(field.getDefiningClass())) { readAt = i; break; }
+            }
+            if (readAt < 0 || !(code.get(readAt) instanceof TwoRegisterInstruction) || mediaTargets(method).contains(readAt)) continue;
+            found++;
+        }
+        return found;
+    }
+
+    /** Whether the method is the player's clip builder. Mirrors musicPlayerSite. */
+    private static boolean isMusicPlayer(Method method) {
+        if (!MUSIC_PLAYER.equals(method.getDefiningClass()) || !AccessFlags.STATIC.isSet(method.getAccessFlags())) return false;
+        var types = method.getParameterTypes();
+        if (types.size() != 7 || !"Ljava/lang/Integer;".contentEquals(types.get(2)) || !"I".contentEquals(types.get(6))) return false;
+        for (int i = 3; i < 6; i++) if (!STRING_TYPE.contentEquals(types.get(i))) return false;
+        return method.getImplementation() != null && method.getImplementation().getRegisterCount() - 1 <= 15;
+    }
+
+    private static int musicSiteCount(Method method) {
+        if (method.getImplementation() == null) return 0;
+        var code = instructions(method);
+        return (isMusicPost(method, code) ? 1 : 0) + (isMusicPlayer(method) ? 1 : 0) + musicViewerSites(method, code);
+    }
+
+    /** music_note_length: the methods the control hooks. Mirrors findMusicNoteLength in MusicNoteLength.kt. */
+    static List<Method> musicNoteLength(List<ClassDef> classes) {
+        var found = new ArrayList<Method>();
+        int posts = 0, players = 0;
+        for (var cls : classes) for (var method : cls.getMethods()) {
+            if (musicSiteCount(method) == 0) continue;
+            found.add(method);
+            if (MUSIC_TASK.equals(method.getDefiningClass())) posts++;
+            if (MUSIC_PLAYER.equals(method.getDefiningClass())) players++;
+        }
+        return posts == 1 && players == 1 && found.size() > 2 ? found : new ArrayList<>();
+    }
 }

@@ -1,0 +1,110 @@
+package app.hushmessenger.patches.controls
+
+import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private const val MN_TASK = "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment\$createNote\$2;"
+private const val MN_MODEL = "LX/Ld0;"
+private const val MN_PLAYER = "Lcom/facebook/presence/note/music/player/NotesMusicGrootComponent\$Companion;"
+private const val MN_NOTE = "Lcom/facebook/presence/api/model/Note;"
+private const val MN_VIEWER = "LX/LoB;"
+private const val MN_COMPONENT = "LX/Lnh;"
+private const val MN_TYPE = "Lcom/facebook/presence/api/model/NoteTypeEnum;"
+private const val MN_STR = "Ljava/lang/String;"
+private const val MN_INIT_PARAMS = "Lcom/facebook/presence/api/model/GIFMetadata;" + MN_TYPE +
+    "Lcom/facebook/presence/note/presentation/models/NotePresentation;" +
+    "Lcom/facebook/presence/note/settings/model/NotesAudienceControlType;" +
+    "Lcom/facebook/xapp/messaging/capability/vector/Capabilities;" +
+    "Ljava/lang/Boolean;Ljava/lang/Integer;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Long;" +
+    MN_STR + MN_STR + MN_STR + MN_STR + MN_STR + MN_STR + MN_STR + MN_STR + MN_STR +
+    "Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;JZZZ"
+
+internal const val SYNTHETIC_MUSIC_POST = "$MN_TASK->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;"
+internal const val SYNTHETIC_MUSIC_VIEWER = "$MN_VIEWER->render(LX/2Gk;)LX/1Jx;"
+internal const val SYNTHETIC_MUSIC_PLAYER =
+    "$MN_PLAYER->A01(Lcom/facebook/auth/usersession/FbUserSession;LX/8vZ;Ljava/lang/Integer;$MN_STR$MN_STR${MN_STR}I)LX/AZb;"
+
+private fun mnPostBody(params: String = MN_INIT_PARAMS, registers: String = "{v17 .. v45}") = """
+    iget-object v8, p0, $MN_TASK->${'$'}noteMutatorModel:$MN_MODEL
+    new-instance v8, $MN_MODEL
+    invoke-direct/range $registers, $MN_MODEL-><init>($params)V
+    return-object v8
+""".trimIndent()
+
+private fun mnViewerBody(literal: String = "const-wide/16 v3, 0x7530", note: String = "v5") = """
+    iget-wide v3, $note, $MN_NOTE->A09:J
+    iget-object v6, $note, $MN_NOTE->A0H:$MN_STR
+    iget-wide v8, $note, $MN_NOTE->A08:J
+    $literal
+    new-instance v10, $MN_COMPONENT
+    iput-wide v3, v10, $MN_COMPONENT->A00:J
+    return-object v10
+""".trimIndent()
+
+private const val MN_PLAYER_BODY = """
+    add-int/2addr p6, p6
+    return-object p0
+"""
+
+private fun mnMethod(id: String, body: String, registers: Int, static: Boolean = false) =
+    fixtureMethod(id, body, registers = registers, flags = AccessFlags.PUBLIC.value or (if (static) AccessFlags.STATIC.value else 0))
+
+/** The three kinds of hook as the stock build writes them. */
+internal fun musicNoteLengthFixture(): List<MutableClass> = listOf(
+    fixtureClass(MN_TASK, listOf(mnMethod(SYNTHETIC_MUSIC_POST, mnPostBody(), 46))),
+    fixtureClass(MN_VIEWER, listOf(mnMethod(SYNTHETIC_MUSIC_VIEWER, mnViewerBody(), 16))),
+    fixtureClass(MN_PLAYER, listOf(mnMethod(SYNTHETIC_MUSIC_PLAYER, MN_PLAYER_BODY, 9, static = true))),
+)
+
+private fun List<MutableClass>.mnMethod(id: String): MutableMethod = flatMap { it.methods }.single { it.hookId() == id }
+
+class MusicNoteLengthTest {
+    @Test fun theFinderAndItsMirrorTakeTheStockHooks() {
+        val expected = setOf(SYNTHETIC_MUSIC_POST, SYNTHETIC_MUSIC_VIEWER, SYNTHETIC_MUSIC_PLAYER)
+        assertEquals(expected, findMusicNoteLength(musicNoteLengthFixture()).map { it.hookId() }.toSet())
+        assertEquals(expected, mirroredControls(musicNoteLengthFixture()).getValue(MUSIC_NOTE_LENGTH).map { it.hookId() }.toSet())
+    }
+
+    @Test fun thePostHookPassesTheTypeThroughToTheText() {
+        val method = musicNoteLengthFixture().mnMethod(SYNTHETIC_MUSIC_POST)
+        method.injectMusicNoteLength()
+        val code = method.implementation!!.instructions.toList()
+        val call = code.first { it.opcode == Opcode.INVOKE_STATIC_RANGE }
+        assertTrue((call as ReferenceInstruction).reference.toString().contains("MusicNoteLength;->onPost("))
+        assertEquals(Opcode.MOVE_RESULT_OBJECT, code[code.indexOf(call) + 1].opcode)
+    }
+
+    @Test fun theViewerHookGoesBeforeTheNoteIsRead() {
+        val method = musicNoteLengthFixture().mnMethod(SYNTHETIC_MUSIC_VIEWER)
+        method.injectMusicNoteLength()
+        val code = method.implementation!!.instructions.toList()
+        assertEquals(Opcode.INVOKE_STATIC_RANGE, code[0].opcode)
+        assertTrue((code[0] as ReferenceInstruction).reference.toString().endsWith("->remember(Ljava/lang/Object;)V"))
+    }
+
+    @Test fun thePlayerHookReplacesTheLengthArgument() {
+        val method = musicNoteLengthFixture().mnMethod(SYNTHETIC_MUSIC_PLAYER)
+        method.injectMusicNoteLength()
+        val code = method.implementation!!.instructions.toList()
+        assertTrue((code[0] as ReferenceInstruction).reference.toString().endsWith("->lengthFor(Ljava/lang/String;I)I"))
+        assertEquals(Opcode.MOVE_RESULT, code[1].opcode)
+    }
+
+    @Test fun aChangedPostCallIsRefused() {
+        val changed = listOf(fixtureClass(MN_TASK, listOf(mnMethod(SYNTHETIC_MUSIC_POST, mnPostBody(registers = "{v17 .. v44}"), 46))))
+        assertTrue(changed.flatMap { it.methods }.single().musicSites().isEmpty())
+    }
+
+    @Test fun aViewerWithoutTheLiteralIsLeftAlone() {
+        val body = mnViewerBody(literal = "const-wide/16 v3, 0x3a98")
+        val method = mnMethod(SYNTHETIC_MUSIC_VIEWER, body, 16)
+        fixtureClass(MN_VIEWER, listOf(method))
+        assertTrue(method.musicSites().isEmpty())
+    }
+}

@@ -3675,5 +3675,8 @@ public final class Settings {
     /** Whether Show Remove contact is on. */
     public static boolean removeContact() { return enabled("remove_contact"); }
 
+    /** Whether Music note length is on. */
+    public static boolean musicNoteLength() { return enabled("music_note_length"); }
+
     private Settings() { }
 }

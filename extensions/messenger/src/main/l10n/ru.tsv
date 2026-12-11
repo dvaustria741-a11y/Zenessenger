@@ -983,6 +983,8 @@ longer_notes.title	Писать более длинные заметки
 longer_notes.description	Позволяет вводить в заметку до 600 символов вместо 60. Пропустит ли длинную заметку, решает Facebook.
 music_note_length.title	
 music_note_length.description	
+note_bubble.title	
+note_bubble.description	
 chat_preview.title	Предпросмотр чата по долгому нажатию
 chat_preview.description	Нажмите и удерживайте чат, чтобы заглянуть в него в собственном предпросмотре Messenger с меню чата под ним, не открывая чат.
 chat_preview_size.title	Большой предпросмотр чата

@@ -125,6 +125,7 @@ public final class MusicNoteLength {
      * Only a music note is tagged, found by its constant's name (MUSIC_ONLY or MUSIC_AND_TEXT on 588.1.0.66.98).
      */
     public static void onPost(Object model) {
+        NoteBubble.onPost(model);
         try {
             boolean on = Settings.musicNoteLength();
             if (!on || model == null) {

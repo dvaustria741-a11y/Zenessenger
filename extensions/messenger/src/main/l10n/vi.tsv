@@ -983,6 +983,8 @@ longer_notes.title	Viết ghi chú dài hơn
 longer_notes.description	Cho phép nhập tối đa 600 ký tự trong ghi chú thay vì 60. Facebook quyết định ghi chú dài có đăng được hay không.
 music_note_length.title	
 music_note_length.description	
+note_bubble.title	
+note_bubble.description	
 chat_preview.title	Xem trước phòng chat khi nhấn giữ
 chat_preview.description	Nhấn giữ một phòng chat để xem nhanh trong bản xem trước của chính Messenger, kèm menu của phòng chat ở bên dưới, mà không cần mở phòng chat.
 chat_preview_size.title	Bản xem trước phòng chat lớn hơn

@@ -3678,5 +3678,8 @@ public final class Settings {
     /** Whether Music note length is on. */
     public static boolean musicNoteLength() { return enabled("music_note_length"); }
 
+    /** Whether Note bubble is on. */
+    public static boolean noteBubble() { return enabled("note_bubble"); }
+
     private Settings() { }
 }

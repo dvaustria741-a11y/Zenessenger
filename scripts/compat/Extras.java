@@ -1362,4 +1362,43 @@ final class Extras {
         }
         return posts == 1 && players == 1 && stops == 1 && found.size() > 2 ? found : new ArrayList<>();
     }
+
+    /** note_bubble: the methods the control hooks. Mirrors findNoteBubble in NoteBubble.kt. */
+    static List<Method> noteBubble(List<ClassDef> classes) {
+        var draws = new ArrayList<Method>();
+        var screens = new ArrayList<Method>();
+        for (var cls : classes) {
+            boolean bubble = "Landroid/graphics/drawable/Drawable;".equals(cls.getSuperclass());
+            boolean styled = false;
+            if (bubble) for (var field : cls.getFields()) {
+                if ("Lcom/facebook/presence/note/presentation/models/NoteBubbleStyle;".equals(field.getType())) styled = true;
+            }
+            for (var method : cls.getMethods()) {
+                if (method.getImplementation() == null || AccessFlags.STATIC.isSet(method.getAccessFlags())) continue;
+                var types = method.getParameterTypes().stream().map(Object::toString).toList();
+                if (styled && "draw".equals(method.getName()) && "V".equals(method.getReturnType())
+                    && types.equals(List.of("Landroid/graphics/Canvas;")) && drawsPaths(method)) {
+                    draws.add(method);
+                }
+                if ("Lcom/facebook/presence/note/ui/creation/NotesCreationFragment;".equals(cls.getType())
+                    && "onViewCreated".equals(method.getName())
+                    && types.equals(List.of("Landroid/view/View;", "Landroid/os/Bundle;"))) {
+                    screens.add(method);
+                }
+            }
+        }
+        if (draws.size() != 1 || screens.size() != 1) return new ArrayList<>();
+        var found = new ArrayList<Method>(draws);
+        found.addAll(screens);
+        return found;
+    }
+
+    /** Whether the method calls Canvas.drawPath. Mirrors drawsPaths in NoteBubble.kt. */
+    private static boolean drawsPaths(Method method) {
+        for (var i : instructions(method)) {
+            if (i instanceof ReferenceInstruction ref && ref.getReference() instanceof MethodReference m
+                && "Landroid/graphics/Canvas;".equals(m.getDefiningClass()) && "drawPath".equals(m.getName())) return true;
+        }
+        return false;
+    }
 }

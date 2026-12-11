@@ -100,6 +100,17 @@ jobs:
             exit 1
           fi
 
+      - name: Verify patched APK exists
+        run: |
+          ls -l messenger-patched.apk patch-result.json patches/build/libs/ 2>&1 || true
+          if [ ! -s messenger-patched.apk ]; then
+            tail -60 patch.log | while IFS= read -r line; do
+              echo "::warning::${line:0:400}"
+            done
+            echo "::error::messenger-patched.apk was not produced by the patch step"
+            exit 1
+          fi
+
       - name: Upload patched APK
         uses: actions/upload-artifact@v4
         with:
@@ -108,4 +119,5 @@ jobs:
             messenger-patched.apk
             patch-result.json
             patches/build/libs/*.mpp
+          if-no-files-found: error
           retention-days: 14

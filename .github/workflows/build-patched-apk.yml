@@ -20,6 +20,17 @@ jobs:
   patch:
     runs-on: ubuntu-latest
     steps:
+      # debug* branches get their own file and artifact names, so a traced APK
+      # cannot be mistaken for a normal one.
+      - name: Pick output names
+        run: |
+          case "$GITHUB_REF_NAME" in
+            debug*) suffix=-debug ;;
+            *) suffix= ;;
+          esac
+          echo "APK_NAME=messenger-patched${suffix}.apk" >> "$GITHUB_ENV"
+          echo "ARTIFACT_NAME=messenger-patched${suffix}-${GITHUB_SHA}" >> "$GITHUB_ENV"
+
       - name: Check out repo
         uses: actions/checkout@v4
 
@@ -91,7 +102,7 @@ jobs:
             --keystore "$RUNNER_TEMP/signing.keystore" \
             --keystore-password "$KS_PASS" \
             --keystore-entry-password "$KS_PASS" \
-            -o messenger-patched.apk \
+            -o "$APK_NAME" \
             -r patch-result.json \
             base.apk 2>&1 | tee patch.log; then
             grep -v -E "^\s+at |^$" patch.log | tail -40 | while IFS= read -r line; do
@@ -102,21 +113,21 @@ jobs:
 
       - name: Verify patched APK exists
         run: |
-          ls -l messenger-patched.apk patch-result.json patches/build/libs/ 2>&1 || true
-          if [ ! -s messenger-patched.apk ]; then
+          ls -l "$APK_NAME" patch-result.json patches/build/libs/ 2>&1 || true
+          if [ ! -s "$APK_NAME" ]; then
             tail -60 patch.log | while IFS= read -r line; do
               echo "::warning::${line:0:400}"
             done
-            echo "::error::messenger-patched.apk was not produced by the patch step"
+            echo "::error::$APK_NAME was not produced by the patch step"
             exit 1
           fi
 
       - name: Upload patched APK
         uses: actions/upload-artifact@v4
         with:
-          name: messenger-patched-${{ github.sha }}
+          name: ${{ env.ARTIFACT_NAME }}
           path: |
-            messenger-patched.apk
+            ${{ env.APK_NAME }}
             patch-result.json
             patches/build/libs/*.mpp
           if-no-files-found: error

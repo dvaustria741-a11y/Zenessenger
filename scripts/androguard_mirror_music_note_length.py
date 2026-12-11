@@ -6,8 +6,8 @@ does not match shows up before a patch is pushed.
     py -3.13 -m pip install androguard
     py -3.13 scripts/androguard_mirror_music_note_length.py <base.apk or folder of classes*.dex>
 
-Exit code 0 only when the poster hook, the player hook and at least one viewer hook are each found exactly as the
-Kotlin finder wants them (one poster, one player, one or more viewers). Names are for the build it runs on.
+Exit code 0 only when the hooks are found exactly as the Kotlin finder wants them: one poster, one player, one or more
+viewers, one ring button and that screen's one stop timer. Names are for the build it runs on.
 """
 from __future__ import annotations
 
@@ -94,6 +94,75 @@ def viewer_sites(cls, method):
     return sites
 
 
+def writes(entry, register):
+    """Whether the instruction writes the register (either half of a wide result)."""
+    _, name, out = entry
+    if not name.startswith(("const", "move", "iget", "sget", "aget", "new-", "add", "sub", "mul", "div", "long-", "int-")):
+        return False
+    first = out.split(",")[0].strip()
+    if not re.fullmatch(r"v\d+", first):
+        return False
+    low = int(first[1:])
+    wide = "wide" in name or name.startswith(("long-", "int-to-long")) or "-long" in name
+    return register == low or (wide and register == low + 1)
+
+
+def stop_sites(cls, method):
+    code = instructions(method)
+    sites = []
+    for at in range(1, len(code)):
+        off, name, out = code[at]
+        if name != "invoke-virtual" or "Ljava/util/Timer;->schedule(Ljava/util/TimerTask; J)V" not in out:
+            continue
+        timer, task, low, _ = re.findall(r"v\d+", out.split(", L")[0])
+        _, load_name, load_out = code[at - 1]
+        if load_name != "const-wide/16" or load_out != f"{low}, 30000":
+            continue
+        for i in range(at - 2, max(-1, at - 9), -1):
+            _, made_name, made = code[i]
+            if made_name == "invoke-direct" and "-><init>(" in made and made.startswith(f"{task}, "):
+                params = split_params(made[made.index("-><init>") + 8:])
+                if len(params) == 1:
+                    sites.append({"at": f"0x{off:04x}", "screen_register": made.split(",")[1].strip(),
+                                  "length_register": low, "screen_type": params[0]})
+                    break
+    return sites
+
+
+def ring_sites(cls, method):
+    code = instructions(method)
+    own = cls.get_name()
+    if method.get_name() != "render" or not any(f"{own}->" in o and o.endswith(" " + NOTE) for _, _, o in code):
+        return []
+    sites = []
+    for at, (off, name, out) in enumerate(code):
+        if name != "const/16" or not out.endswith(", 30000"):
+            continue
+        value = out.split(",")[0].strip()
+        built = next((i for i in range(at + 1, min(at + 11, len(code))) if code[i][1] == "new-instance"), None)
+        if built is None:
+            continue
+        kind = code[built][2].split(",")[-1].strip()
+        puts = [i for i in range(built + 1, min(built + 13, len(code))) if f"{kind}->" in code[i][2]]
+        put = next((i for i in puts if code[i][1] == "iput" and code[i][2].startswith(value + ", ")
+                    and code[i][2].endswith(" I")), None)
+        if put is None or not any(code[i][1] == "iput-boolean" for i in puts):
+            continue
+        if not any(code[i][2].endswith("Lkotlin/jvm/functions/Function0;") and f"{kind}->" in code[i][2]
+                   for i in range(put + 1, min(put + 9, len(code)))):
+            continue
+        if any(writes(code[i], int(value[1:])) for i in range(at + 1, put)):
+            continue
+        read = next((i for i in range(at - 1, max(-1, at - 21), -1) if f"{own}->" in code[i][2]), None)
+        if read is None:
+            continue
+        screen = code[read][2].split(",")[1].strip()
+        if any(writes(code[i], int(screen[1:])) for i in range(read + 1, put)):
+            continue
+        sites.append({"at": f"0x{code[put][0]:04x}", "screen_register": screen, "length_register": value})
+    return sites
+
+
 def player_site(cls, method):
     if cls.get_name() != PLAYER:
         return None
@@ -122,7 +191,7 @@ def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__)
         return 2
-    posts, players, viewers = [], [], []
+    posts, players, viewers, rings, stops = [], [], [], [], []
     for path in dex_files(sys.argv[1]):
         dex = DEX(open(path, "rb").read())
         for cls in dex.get_classes():
@@ -131,14 +200,22 @@ def main() -> int:
                     posts.append((os.path.basename(path), cls.get_name(), method.get_name(), site))
                 if (site := player_site(cls, method)):
                     players.append((os.path.basename(path), cls.get_name(), method.get_name(), site))
+                if method.get_code() is not None:
+                    for site in ring_sites(cls, method):
+                        rings.append((os.path.basename(path), cls.get_name(), method.get_name(), site))
+                    for site in stop_sites(cls, method):
+                        stops.append((os.path.basename(path), cls.get_name(), method.get_name(), site))
                 if method.get_code() is not None and cls.get_name() != PLAYER:
                     for site in viewer_sites(cls, method):
                         viewers.append((os.path.basename(path), cls.get_name(), method.get_name(), site))
-    for label, found in (("poster", posts), ("player", players), ("viewer", viewers)):
+    screen = rings[0][1] if len(rings) == 1 else None
+    stops = [item for item in stops if item[3]["screen_type"] == screen]
+    for label, found in (("poster", posts), ("player", players), ("viewer", viewers), ("ring", rings), ("stop", stops)):
         print(f"{label}: {len(found)}")
         for item in found:
             print("   ", *item)
-    ok = len(posts) == 1 and len(players) == 1 and len(viewers) >= 1 and players[0][3]["fits_four_bits"]
+    ok = (len(posts) == 1 and len(players) == 1 and len(viewers) >= 1 and players[0][3]["fits_four_bits"]
+          and len(rings) == 1 and len(stops) == 1)
     print("RESULT:", "match" if ok else "NO MATCH, the Kotlin finder would hook nothing")
     return 0 if ok else 1
 

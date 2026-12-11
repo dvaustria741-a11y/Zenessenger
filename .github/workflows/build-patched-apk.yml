@@ -43,10 +43,25 @@ jobs:
             --pattern "${{ inputs.base_apk_asset_name }}" \
             --output base.apk
 
+      - name: Restore signing keystore
+        env:
+          MORPHE_KEYSTORE_B64: ${{ secrets.MORPHE_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$MORPHE_KEYSTORE_B64" ]; then
+            echo "::error::Secret MORPHE_KEYSTORE_B64 is missing. Without a fixed key the APK cannot update over an installed copy."
+            exit 1
+          fi
+          printf '%s' "$MORPHE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/signing.keystore"
+
       - name: Apply patches
+        env:
+          KS_PASS: ${{ secrets.MORPHE_KEYSTORE_PASSWORD }}
         run: |
           java -jar morphe-desktop.jar patch \
             -p "${{ inputs.mpp_path }}" \
+            --keystore "$RUNNER_TEMP/signing.keystore" \
+            --keystore-password "$KS_PASS" \
+            --keystore-entry-password "$KS_PASS" \
             -o messenger-patched.apk \
             -r patch-result.json \
             base.apk

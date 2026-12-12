@@ -1223,3 +1223,19 @@ ios_bars.title	Barre della chat traslucide
 ios_bars.description	La barra in alto della chat e la casella del messaggio diventano trasparenti, con i messaggi che scorrono sotto e si vedono sfocati, come fanno le barre su iPhone. Serve Android 12 o versioni successive.
 refresh_rate.title	Frequenza di aggiornamento dello schermo
 refresh_rate.description	Chiede allo schermo la frequenza di aggiornamento che scegli qui sotto ogni volta che si apre una schermata di Messenger, come 60 Hz per risparmiare batteria o la più alta che lo schermo supporta per uno scorrimento più fluido. Il telefono può comunque ignorarla, per esempio in modalità risparmio energetico o quando la sua impostazione di fluidità del movimento limita la frequenza.
+note_ring.title	Anello dell'avatar della nota
+note_ring.description	Imposta i colori dell'anello intorno alla tua foto nelle tue note. Scegli da due a quattro colori qui sotto; se non ne salvi nessuno usa i colori del fumetto della nota. Viene inviato con le impostazioni di aspetto della nota, quindi chi non ha questa patch può vederlo quando Facebook lo consente.
+note_music_name.title	Nome della musica della nota
+note_music_name.description	Chiede quale titolo e artista mostrare ogni volta che pubblichi una nota con musica. La canzone scelta suona comunque. I nomi partono con la nota, quindi altre persone possono vedere ciò che scrivi se Facebook lo conserva.
+note_ring_colors	Colori dell'anello
+note_ring_hint	Da due a quattro colori, come FF0080,7928CA
+note_ring_save	Salva colori dell'anello
+note_ring_saved	Colori dell'anello salvati
+note_ring_invalid	Usa da due a quattro colori come FF0080,7928CA
+note_ring_last	Ultima nota: %1$s
+note_music_name_popup	Nome mostrato in questa nota
+note_music_name_help	La canzone scelta suona comunque. Cambiano solo i nomi mostrati con essa.
+note_music_name_title	Titolo
+note_music_name_artist	Artista
+note_music_name_post	Pubblica
+note_music_name_cancel	Annulla

@@ -67,7 +67,7 @@ private fun Instruction.fieldRef() = (this as? ReferenceInstruction)?.reference 
  * The index of the repository call that sends the note's model and the register holding the model, or null unless the
  * method is the createNote coroutine's invokeSuspend with exactly one such call that nothing jumps to.
  */
-private fun Method.bubblePostSite(): Pair<Int, Int>? {
+internal fun Method.bubblePostSite(): Pair<Int, Int>? {
     if (definingClass != CREATE_NOTE_TASK || name != "invokeSuspend") return null
     val code = implementation?.instructions?.toList() ?: return null
     val model = code.firstNotNullOfOrNull { it.fieldRef()?.takeIf { field -> field.name == NOTE_MODEL_FIELD }?.type } ?: return null

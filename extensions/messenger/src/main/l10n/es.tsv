@@ -1223,3 +1223,19 @@ ios_bars.title	Barras del chat translúcidas
 ios_bars.description	La barra de arriba del chat y la caja de mensajes se vuelven translúcidas, con los mensajes pasando por debajo y asomando borrosos, como lo hacen las barras de un iPhone. Necesita Android 12 o posterior.
 refresh_rate.title	Frecuencia de actualización de la pantalla
 refresh_rate.description	Pide a la pantalla la frecuencia de actualización que elijas abajo cada vez que se abre una pantalla de Messenger, como 60 Hz para ahorrar batería o la más rápida de tu pantalla para un desplazamiento más fluido. El teléfono aún puede ignorarla, por ejemplo en modo de ahorro de energía o cuando su propio ajuste de fluidez de movimiento limita la frecuencia.
+note_ring.title	Aro del avatar de la nota
+note_ring.description	Define los colores del aro alrededor de tu foto en tus notas. Elige de dos a cuatro colores abajo; si no guardas ninguno usa los colores de tu burbuja de nota. Se envía con los ajustes de aspecto de la nota, así que quienes no tengan este parche pueden verlo cuando Facebook lo permita.
+note_music_name.title	Nombre de la música de la nota
+note_music_name.description	Pregunta qué título y artista mostrar cada vez que publicas una nota con música. La canción que elegiste sigue sonando. Los nombres salen con la nota, así que otras personas pueden ver lo que escribas si Facebook lo conserva.
+note_ring_colors	Colores del aro
+note_ring_hint	De dos a cuatro colores, como FF0080,7928CA
+note_ring_save	Guardar colores del aro
+note_ring_saved	Colores del aro guardados
+note_ring_invalid	Usa de dos a cuatro colores como FF0080,7928CA
+note_ring_last	Última nota: %1$s
+note_music_name_popup	Nombre que se muestra en esta nota
+note_music_name_help	La canción que elegiste sigue sonando. Solo cambian los nombres que se muestran con ella.
+note_music_name_title	Título
+note_music_name_artist	Artista
+note_music_name_post	Publicar
+note_music_name_cancel	Cancelar

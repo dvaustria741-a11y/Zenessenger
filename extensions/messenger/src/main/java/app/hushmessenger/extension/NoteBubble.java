@@ -197,6 +197,14 @@ public final class NoteBubble {
 
     /** A copy of the note's presentation with the bubble style replaced, or a new one holding only the style. */
     private static Object withStyle(ClassLoader loader, Object current, Object style) throws ReflectiveOperationException {
+        return withPart(loader, current, 0, style);
+    }
+
+    /**
+     * A copy of the note's presentation with the one constructor argument at [index] replaced by [part], or a new one holding
+     * only that part. The arguments follow the fields: argument i is A0i (0 the bubble style, 4 the profile style).
+     */
+    static Object withPart(ClassLoader loader, Object current, int index, Object part) throws ReflectiveOperationException {
         Class<?> type = Class.forName(PRESENTATION_CLASS, false, loader);
         Constructor<?> constructor = null;
         for (Constructor<?> candidate : type.getConstructors()) {
@@ -206,8 +214,9 @@ public final class NoteBubble {
         if (constructor == null) throw new NoSuchMethodException(PRESENTATION_CLASS + " constructor");
         Class<?>[] params = constructor.getParameterTypes();
         Object[] args = new Object[params.length];
-        args[0] = style;
-        for (int i = 1; i < params.length; i++) {
+        args[index] = part;
+        for (int i = 0; i < params.length; i++) {
+            if (i == index) continue;
             if (current == null) {
                 // A note with no presentation yet: a primitive parameter can't take null, so it gets its zero value.
                 args[i] = params[i].isPrimitive() ? Array.get(Array.newInstance(params[i], 1), 0) : null;
@@ -219,7 +228,7 @@ public final class NoteBubble {
             args[i] = field.get(current);
         }
         if (current == null) {
-            Object made = withDefaults(type, params.length, args);
+            Object made = withDefaults(type, params.length, args, index);
             if (made != null) return made;
         }
         return constructor.newInstance(args);
@@ -230,14 +239,14 @@ public final class NoteBubble {
      * then a marker. Asking it to default every parameter after the style gives Messenger's real default values instead of
      * nulls it may not expect. Null when the class has no such constructor or it refuses, and the caller falls back.
      */
-    private static Object withDefaults(Class<?> type, int count, Object[] args) {
+    private static Object withDefaults(Class<?> type, int count, Object[] args, int index) {
         for (Constructor<?> candidate : type.getConstructors()) {
             Class<?>[] params = candidate.getParameterTypes();
             if (params.length != count + 2 || !params[0].getName().equals(STYLE_CLASS) || params[count] != int.class
                 || !params[count + 1].getName().endsWith("DefaultConstructorMarker")) continue;
             Object[] all = new Object[count + 2];
             System.arraycopy(args, 0, all, 0, count);
-            all[count] = ((1 << count) - 1) & ~1;
+            all[count] = ((1 << count) - 1) & ~(1 << index);
             try {
                 return candidate.newInstance(all);
             } catch (ReflectiveOperationException | RuntimeException error) {
@@ -247,7 +256,7 @@ public final class NoteBubble {
         return null;
     }
 
-    private static Field fieldOfType(Class<?> owner, String typeName) {
+    static Field fieldOfType(Class<?> owner, String typeName) {
         for (Class<?> type = owner; type != null && type != Object.class; type = type.getSuperclass()) {
             for (Field field : type.getDeclaredFields()) {
                 if (!Modifier.isStatic(field.getModifiers()) && field.getType().getName().equals(typeName)) {

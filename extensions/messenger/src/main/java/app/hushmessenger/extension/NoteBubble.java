@@ -231,6 +231,10 @@ public final class NoteBubble {
             Object made = withDefaults(type, params.length, args, index);
             if (made != null) return made;
         }
+        // NotePresentation's constructor null-checks its first argument (the bubble style) and throws without it, which is how a
+        // note with no presentation of its own, or none holding a bubble, failed here. Stock code never builds one without a bubble
+        // style, so a style with no colors stands in; what the server and other viewers do with it is not verified.
+        if (index != 0 && args[0] == null) args[0] = emptyStyle(loader);
         return constructor.newInstance(args);
     }
 
@@ -254,6 +258,13 @@ public final class NoteBubble {
             }
         }
         return null;
+    }
+
+    /** A NoteBubbleStyle with no text color, no direction and no colors. Its constructor accepts null integers and requires a non-null list. */
+    private static Object emptyStyle(ClassLoader loader) throws ReflectiveOperationException {
+        Class<?> type = Class.forName(STYLE_CLASS, false, loader);
+        Constructor<?> constructor = type.getConstructor(Integer.class, Integer.class, List.class);
+        return constructor.newInstance(null, null, Collections.unmodifiableList(new ArrayList<Integer>()));
     }
 
     static Field fieldOfType(Class<?> owner, String typeName) {

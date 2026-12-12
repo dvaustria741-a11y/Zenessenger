@@ -1,6 +1,9 @@
 name: Build patched Messenger APK
 
 on:
+  push:
+    branches:
+      - "**"
   workflow_dispatch:
     inputs:
       mpp_path:
@@ -19,17 +22,16 @@ on:
 jobs:
   patch:
     runs-on: ubuntu-latest
+    env:
+      # A push has no inputs, so these carry the same defaults the manual run offers.
+      MPP_INPUT: ${{ inputs.mpp_path || 'build' }}
+      BASE_APK_TAG: ${{ inputs.base_apk_release_tag || 'base-apk' }}
+      BASE_APK_ASSET: ${{ inputs.base_apk_asset_name || 'com.facebook.orca_588.1.0.66.98-347617499_minAPI28.arm64-v8a.nodpi._apkmirror.com.apk' }}
     steps:
-      # debug* branches get their own file and artifact names, so a traced APK
-      # cannot be mistaken for a normal one.
       - name: Pick output names
         run: |
-          case "$GITHUB_REF_NAME" in
-            debug*) suffix=-debug ;;
-            *) suffix= ;;
-          esac
-          echo "APK_NAME=messenger-patched${suffix}.apk" >> "$GITHUB_ENV"
-          echo "ARTIFACT_NAME=messenger-patched${suffix}-${GITHUB_SHA}" >> "$GITHUB_ENV"
+          echo "APK_NAME=messenger-patched.apk" >> "$GITHUB_ENV"
+          echo "ARTIFACT_NAME=messenger-patched-${GITHUB_SHA}" >> "$GITHUB_ENV"
 
       - name: Check out repo
         uses: actions/checkout@v4
@@ -41,11 +43,11 @@ jobs:
           java-version: "21"
 
       - name: Set up Gradle
-        if: ${{ inputs.mpp_path == 'build' }}
+        if: ${{ env.MPP_INPUT == 'build' }}
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build patch bundle from this commit's source
-        if: ${{ inputs.mpp_path == 'build' }}
+        if: ${{ env.MPP_INPUT == 'build' }}
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ github.token }}
@@ -66,8 +68,8 @@ jobs:
           echo "MPP_PATH=$1" >> "$GITHUB_ENV"
 
       - name: Use the bundle that is in the repo
-        if: ${{ inputs.mpp_path != 'build' }}
-        run: echo "MPP_PATH=${{ inputs.mpp_path }}" >> "$GITHUB_ENV"
+        if: ${{ env.MPP_INPUT != 'build' }}
+        run: echo "MPP_PATH=$MPP_INPUT" >> "$GITHUB_ENV"
 
       - name: Download morphe-desktop CLI (pinned v2.6.3)
         run: |
@@ -78,36 +80,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download "${{ inputs.base_apk_release_tag }}" \
+          gh release download "$BASE_APK_TAG" \
             --repo "${{ github.repository }}" \
-            --pattern "${{ inputs.base_apk_asset_name }}" \
+            --pattern "$BASE_APK_ASSET" \
             --output base.apk
 
       - name: Restore signing keystore
         env:
           RELEASE_B64: ${{ secrets.MORPHE_KEYSTORE_B64 }}
-          DEBUG_B64: ${{ secrets.MORPHE_DEBUG_KEYSTORE_B64 }}
         run: |
-          # No fallback between keys: a missing secret must fail the run.
-          case "$GITHUB_REF_NAME" in
-            debug*) name=MORPHE_DEBUG_KEYSTORE_B64; b64=$DEBUG_B64 ;;
-            *) name=MORPHE_KEYSTORE_B64; b64=$RELEASE_B64 ;;
-          esac
+          b64=$RELEASE_B64
           if [ -z "$b64" ]; then
-            echo "::error::Secret $name is missing. Without a fixed key the APK cannot update over an installed copy."
+            echo "::error::Secret MORPHE_KEYSTORE_B64 is missing. Without a fixed key the APK cannot update over an installed copy."
             exit 1
           fi
           printf '%s' "$b64" | base64 -d > "$RUNNER_TEMP/signing.keystore"
 
       - name: Apply patches
         env:
-          RELEASE_PASS: ${{ secrets.MORPHE_KEYSTORE_PASSWORD }}
-          DEBUG_PASS: ${{ secrets.MORPHE_DEBUG_KEYSTORE_PASSWORD }}
+          KS_PASS: ${{ secrets.MORPHE_KEYSTORE_PASSWORD }}
         run: |
-          case "$GITHUB_REF_NAME" in
-            debug*) KS_PASS=$DEBUG_PASS ;;
-            *) KS_PASS=$RELEASE_PASS ;;
-          esac
           if ! java -jar morphe-desktop.jar patch \
             -p "$MPP_PATH" \
             --keystore "$RUNNER_TEMP/signing.keystore" \
@@ -134,16 +126,11 @@ jobs:
           fi
 
       - name: Check signing certificate
-        env:
-          DEBUG_CERT_SHA256: 1e14fa81f180b9f4c309deba376e7b9044812d2a1a7c35206b38fd4220727c8e
         run: |
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           got=$("$apksigner" verify --print-certs "$APK_NAME" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
           echo "::notice::$APK_NAME signer SHA-256: $got"
-          case "$GITHUB_REF_NAME" in
-            debug*) [ "$got" = "$DEBUG_CERT_SHA256" ] || { echo "::error::debug APK is not signed with the debug key"; exit 1; } ;;
-            *) [ -n "$got" ] && [ "$got" != "$DEBUG_CERT_SHA256" ] || { echo "::error::normal APK is unsigned or signed with the debug key"; exit 1; } ;;
-          esac
+          [ -n "$got" ] || { echo "::error::APK is unsigned"; exit 1; }
 
       - name: Upload patched APK
         uses: actions/upload-artifact@v4

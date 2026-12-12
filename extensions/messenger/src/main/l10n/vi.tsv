@@ -1225,17 +1225,9 @@ refresh_rate.title	Tần số quét màn hình
 refresh_rate.description	Yêu cầu màn hình dùng tần số quét bạn chọn bên dưới mỗi khi một màn hình của Messenger mở ra, chẳng hạn 60 Hz để tiết kiệm pin hoặc mức nhanh nhất màn hình làm được để cuộn mượt hơn. Điện thoại vẫn có thể bỏ qua yêu cầu này, ví dụ khi ở chế độ tiết kiệm pin hoặc khi cài đặt độ mượt chuyển động của máy giới hạn tần số.
 note_ring.title	Vòng ảnh đại diện của ghi chú
 note_ring.description	Đặt màu vòng quanh ảnh của bạn trên ghi chú. Chọn hai đến bốn màu bên dưới; nếu chưa lưu màu nào thì dùng màu bong bóng ghi chú. Vòng được gửi cùng các cài đặt giao diện của ghi chú, nên người không có bản vá này có thể thấy khi Facebook cho phép.
-note_music_name.title	Tên nhạc của ghi chú
-note_music_name.description	Hỏi tên bài hát và nghệ sĩ muốn hiển thị mỗi lần bạn đăng ghi chú có nhạc. Bài hát bạn chọn vẫn phát như cũ. Tên được gửi cùng ghi chú, nên người khác có thể thấy điều bạn nhập nếu Facebook giữ lại.
 note_ring_colors	Màu vòng
 note_ring_hint	Hai đến bốn màu, ví dụ FF0080,7928CA
 note_ring_save	Lưu màu vòng
 note_ring_saved	Đã lưu màu vòng
 note_ring_invalid	Dùng hai đến bốn màu như FF0080,7928CA
 note_ring_last	Ghi chú gần nhất: %1$s
-note_music_name_popup	Tên hiển thị trên ghi chú này
-note_music_name_help	Bài hát bạn chọn vẫn phát như cũ. Chỉ tên hiển thị kèm theo thay đổi.
-note_music_name_title	Tên bài hát
-note_music_name_artist	Nghệ sĩ
-note_music_name_post	Đăng
-note_music_name_cancel	Hủy

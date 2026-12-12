@@ -1225,17 +1225,9 @@ refresh_rate.title	Ekran yenileme hızı
 refresh_rate.description	Bir Messenger ekranı her açıldığında ekrandan aşağıda seçtiğin yenileme hızını ister, örneğin pil tasarrufu için 60 Hz ya da daha akıcı kaydırma için ekranının en yüksek hızı. Telefonun yine de bunu yok sayabilir, örneğin güç tasarrufu modunda ya da kendi hareket akıcılığı ayarı hızı sınırladığında.
 note_ring.title	Not avatar halkası
 note_ring.description	Notlarında fotoğrafının etrafındaki halkanın renklerini ayarlar. Aşağıdan iki ila dört renk seç; hiç kayıtlı renk yoksa not balonunun renkleri kullanılır. Notun görünüm ayarlarıyla gönderilir, bu yüzden bu yamaya sahip olmayanlar Facebook izin verirse görebilir.
-note_music_name.title	Not müzik adı
-note_music_name.description	Müzikli bir not paylaştığın her seferde hangi şarkı adı ve sanatçının gösterileceğini sorar. Seçtiğin şarkı yine çalar. Adlar notla birlikte gider, bu yüzden Facebook saklarsa başkaları yazdığını görebilir.
 note_ring_colors	Halka renkleri
 note_ring_hint	İki ila dört renk, örneğin FF0080,7928CA
 note_ring_save	Halka renklerini kaydet
 note_ring_saved	Halka renkleri kaydedildi
 note_ring_invalid	FF0080,7928CA gibi iki ila dört renk kullan
 note_ring_last	Son not: %1$s
-note_music_name_popup	Bu notta gösterilen ad
-note_music_name_help	Seçtiğin şarkı yine çalar. Yalnızca yanında gösterilen adlar değişir.
-note_music_name_title	Şarkı adı
-note_music_name_artist	Sanatçı
-note_music_name_post	Paylaş
-note_music_name_cancel	İptal

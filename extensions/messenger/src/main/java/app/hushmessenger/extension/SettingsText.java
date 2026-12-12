@@ -465,12 +465,6 @@ final class SettingsText {
         ENGLISH.put("note_ring_saved", "Ring colors saved");
         ENGLISH.put("note_ring_invalid", "Use two to four colors like FF0080,7928CA");
         ENGLISH.put("note_ring_last", "Last note: %1$s");
-        ENGLISH.put("note_music_name_popup", "Name shown on this note");
-        ENGLISH.put("note_music_name_help", "The song you picked still plays. Only the names shown with it change.");
-        ENGLISH.put("note_music_name_title", "Title");
-        ENGLISH.put("note_music_name_artist", "Artist");
-        ENGLISH.put("note_music_name_post", "Post");
-        ENGLISH.put("note_music_name_cancel", "Cancel");
         ENGLISH.put("story_row_size_picked", "The stories row shows at %1$s");
         ENGLISH.put("story_row_size_help", "%1$s is closest to Messenger's own size and %2$s is the smallest.");
         ENGLISH.put("thin_story_rings_picked", "Story rings show at %1$s");

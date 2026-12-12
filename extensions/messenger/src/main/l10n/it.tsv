@@ -983,8 +983,6 @@ longer_notes.title	Scrivi note più lunghe
 longer_notes.description	Permette alla casella delle note di contenere fino a 600 caratteri invece di 60. È Facebook a decidere se una nota lunga passa.
 note_bubble.title	
 note_bubble.description	
-note_lyrics.title	Testi nelle note musicali
-note_lyrics.description	Mostra sempre il selettore dei testi quando aggiungi una canzone a una nota. Facebook decide se il testo arriva a chi vede la tua nota.
 chat_preview.title	Anteprima chat con pressione lunga
 chat_preview.description	Tieni premuta una chat per darle un'occhiata nell'anteprima di Messenger, con il menu della chat sotto, senza aprirla.
 chat_preview_size.title	Anteprima della chat più grande

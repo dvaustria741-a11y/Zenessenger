@@ -1238,43 +1238,4 @@ final class Extras {
         }
         return false;
     }
-
-    /** note_lyrics: the methods the control hooks. Mirrors findNoteLyrics in NoteLyrics.kt. */
-    static List<Method> noteLyrics(List<ClassDef> classes) {
-        var found = new ArrayList<Method>();
-        for (var cls : classes) {
-            for (var method : cls.getMethods()) {
-                if (isLyricsFactory(method)) found.add(method);
-            }
-        }
-        return found.size() == 1 ? found : new ArrayList<>();
-    }
-
-    private static boolean isLyricsFactory(Method method) {
-        String editor = "Lcom/facebook/presence/note/music/snippeteditor/MusicNotesSnippetEditorFragment;";
-        var impl = method.getImplementation();
-        if (impl == null || !editor.equals(method.getDefiningClass()) || !editor.equals(method.getReturnType())) return false;
-        if (!AccessFlags.STATIC.isSet(method.getAccessFlags())) return false;
-        var types = new ArrayList<String>();
-        for (var type : method.getParameterTypes()) types.add(type.toString());
-        int n = types.size();
-        if (n < 3 || !types.subList(n - 3, n).equals(List.of("J", "Z", "Z"))) return false;
-        var code = instructions(method);
-        int keyAt = -1;
-        for (int i = 0; i < code.size(); i++) {
-            var instruction = code.get(i);
-            if ((instruction.getOpcode() == Opcode.CONST_STRING || instruction.getOpcode() == Opcode.CONST_STRING_JUMBO)
-                    && ((ReferenceInstruction) instruction).getReference() instanceof StringReference ref
-                    && "arg_can_select_lyrics".equals(ref.getString())) {
-                if (keyAt >= 0) return false;
-                keyAt = i;
-            }
-        }
-        if (keyAt < 0 || keyAt + 1 >= code.size()) return false;
-        if (!(code.get(keyAt + 1) instanceof FiveRegisterInstruction put)
-                || !(((ReferenceInstruction) put).getReference() instanceof MethodReference call)) return false;
-        return "putBoolean".equals(call.getName()) && put.getRegisterCount() == 3
-                && put.getRegisterD() == ((OneRegisterInstruction) code.get(keyAt)).getRegisterA()
-                && put.getRegisterE() == impl.getRegisterCount() - 2;
-    }
 }

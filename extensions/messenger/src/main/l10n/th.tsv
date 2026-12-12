@@ -983,8 +983,6 @@ longer_notes.title	เขียนโน้ตให้ยาวขึ้น
 longer_notes.description	ให้พิมพ์โน้ตได้สูงสุด 600 ตัวอักษรแทน 60 ตัวอักษร Facebook เป็นผู้ตัดสินว่าโน้ตยาวจะโพสต์ได้หรือไม่
 note_bubble.title	
 note_bubble.description	
-note_lyrics.title	เนื้อเพลงในโน้ตเพลง
-note_lyrics.description	แสดงตัวเลือกเนื้อเพลงเสมอเมื่อคุณเพิ่มเพลงลงในโน้ต Facebook เป็นผู้ตัดสินว่าเนื้อเพลงจะถึงคนที่เห็นโน้ตของคุณหรือไม่
 chat_preview.title	กดค้างเพื่อดูตัวอย่างแชท
 chat_preview.description	การกดค้างที่แชทจะเป็นการเปิดหน้าต่างดูตัวอย่างของ Messenger พร้อมเมนูแชทด้านล่าง ทำให้คุณสามารถดูแชทได้โดยไม่ต้องเปิดเข้าไป (ทดลอง)
 chat_preview_size.title	ขยายขนาดการดูตัวอย่างแชท

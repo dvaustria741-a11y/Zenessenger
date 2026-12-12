@@ -3678,8 +3678,5 @@ public final class Settings {
     /** Whether Note bubble is on. */
     public static boolean noteBubble() { return enabled("note_bubble"); }
 
-    /** Whether Lyrics on music notes is on. */
-    public static boolean noteLyrics() { return enabled("note_lyrics"); }
-
     private Settings() { }
 }

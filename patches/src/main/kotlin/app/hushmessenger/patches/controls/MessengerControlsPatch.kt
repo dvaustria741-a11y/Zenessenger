@@ -178,7 +178,6 @@ internal fun MutableMethod.validateHook(hook: String) {
         INBOX_SEARCH_BAR -> validateSearchBar()
         LONGER_NOTES -> validateLongerNotes()
         NOTE_BUBBLE -> validateNoteBubble()
-        NOTE_LYRICS -> validateNoteLyrics()
         EMOJI_SEARCH -> validateEmojiSearch()
         TAB_BADGES -> validateTabBadges()
         TAB_CONFIG -> validateTabConfig()
@@ -365,7 +364,6 @@ internal fun injectControl(key: String, methods: Map<String, List<MutableMethod>
             INBOX_SEARCH_BAR -> method.injectSearchBar()
             LONGER_NOTES -> method.injectLongerNotes()
             NOTE_BUBBLE -> method.injectNoteBubble()
-            NOTE_LYRICS -> method.injectNoteLyrics()
             EMOJI_SEARCH -> method.injectEmojiSearch()
             TAB_BADGES -> method.injectTabBadges()
             TAB_CONFIG -> method.injectTabConfig()
@@ -813,9 +811,6 @@ val longerNotesPatch = controlPatch("longer_notes", "Write longer notes",
 val noteBubblePatch = controlPatch("note_bubble", "Note bubble",
     "Gives your notes a custom bubble: your own gradient colors, direction, text color and an animated look for people who also have this patch, with an editor on the New note screen.", "Inbox", NOTE_BUBBLE,
     manifest = { addNoteBubbleActivity() })
-@Suppress("unused")
-val noteLyricsPatch = controlPatch("note_lyrics", "Lyrics on music notes",
-    "Always offers the lyrics picker when you add a song to a note, so you can show a line of the lyrics on your note.", "Inbox", NOTE_LYRICS)
 @Suppress("unused")
 val hideMarkReadPatch = controlPatch("mark_read_action", "Hide Mark as read", "Hides Mark as read in the menu you get when you press and hold a chat in your chat list, so you can't mark a chat read by accident. Mark as unread stays.", "Chat menu")
 @Suppress("unused")

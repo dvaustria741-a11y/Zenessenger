@@ -38,6 +38,18 @@ public final class NoteRing {
         return own != null ? own : Settings.noteBubble() ? NoteBubble.savedColors() : null;
     }
 
+    /**
+     * Called from Messenger's note presentation switch (the check the ring and bubble are drawn and parsed behind). True while the
+     * ring is on, so this phone draws what it sends; false hands the answer back to Messenger.
+     */
+    public static boolean presentationOn() {
+        try {
+            return Settings.enabled(KEY);
+        } catch (RuntimeException | LinkageError error) {
+            return false;
+        }
+    }
+
     /** Called from Messenger's code right before the note model is sent: swaps in a presentation with the picked ring. */
     public static void onPost(Object model) {
         try {

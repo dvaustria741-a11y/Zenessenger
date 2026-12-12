@@ -1223,3 +1223,9 @@ ios_bars.title	Yarı saydam sohbet çubukları
 ios_bars.description	Sohbetin üst çubuğu ve mesaj kutusu yarı saydam olur, mesajlar altlarından kayar ve bulanık görünür, iPhone'daki çubuklar gibi. Android 12 veya sonrası gerekir.
 refresh_rate.title	Ekran yenileme hızı
 refresh_rate.description	Bir Messenger ekranı her açıldığında ekrandan aşağıda seçtiğin yenileme hızını ister, örneğin pil tasarrufu için 60 Hz ya da daha akıcı kaydırma için ekranının en yüksek hızı. Telefonun yine de bunu yok sayabilir, örneğin güç tasarrufu modunda ya da kendi hareket akıcılığı ayarı hızı sınırladığında.
+note_music_clip.title	Not müziği klip uzunluğu
+note_music_clip.description	Bir notun şarkısının ne kadar çalacağını ayarlar: 30 saniye, 60, 90 veya şarkının tamamı. Uzunluğu aşağıdan seç. Klibi bu telefonda uzatır, çünkü Messenger yalnızca klibin şarkının neresinden başladığını gönderir; bu yüzden başkalarının Messenger'ı yine 30 saniye çalabilir.
+note_music_clip_seconds	%1$s saniye
+note_music_clip_full	Şarkının tamamı
+note_music_clip_picked	Not şarkıları %1$s çalar
+note_music_clip_help	30 saniye Messenger'ın kendi uzunluğudur. Messenger yalnızca klibin şarkının neresinden başladığını gönderir; bu yüzden başkalarının Messenger'ı daha uzun bir klibin yine 30 saniyesini çalabilir.

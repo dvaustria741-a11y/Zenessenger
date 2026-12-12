@@ -1223,3 +1223,9 @@ ios_bars.title	Barras del chat translúcidas
 ios_bars.description	La barra de arriba del chat y la caja de mensajes se vuelven translúcidas, con los mensajes pasando por debajo y asomando borrosos, como lo hacen las barras de un iPhone. Necesita Android 12 o posterior.
 refresh_rate.title	Frecuencia de actualización de la pantalla
 refresh_rate.description	Pide a la pantalla la frecuencia de actualización que elijas abajo cada vez que se abre una pantalla de Messenger, como 60 Hz para ahorrar batería o la más rápida de tu pantalla para un desplazamiento más fluido. El teléfono aún puede ignorarla, por ejemplo en modo de ahorro de energía o cuando su propio ajuste de fluidez de movimiento limita la frecuencia.
+note_music_clip.title	Duración del clip de música de las notas
+note_music_clip.description	Define cuánto suena la canción de una nota: 30 segundos, 60, 90 o la canción completa. Elige la duración abajo. Alarga el clip en este teléfono, porque Messenger solo envía en qué punto de la canción empieza el clip, así que el Messenger de otras personas puede seguir reproduciendo 30 segundos.
+note_music_clip_seconds	%1$s segundos
+note_music_clip_full	Canción completa
+note_music_clip_picked	Las canciones de las notas suenan %1$s
+note_music_clip_help	30 segundos es lo normal de Messenger. Messenger solo envía en qué punto de la canción empieza el clip, así que el Messenger de otras personas puede seguir reproduciendo 30 segundos de un clip más largo.

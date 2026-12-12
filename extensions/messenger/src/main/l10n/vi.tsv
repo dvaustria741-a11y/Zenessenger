@@ -1223,3 +1223,9 @@ ios_bars.title	Thanh chat trong mờ
 ios_bars.description	Thanh trên cùng của đoạn chat và hộp tin nhắn trở nên trong mờ, tin nhắn chạy bên dưới và hiện lên mờ qua thanh, giống các thanh trên iPhone. Cần Android 12 hoặc mới hơn.
 refresh_rate.title	Tần số quét màn hình
 refresh_rate.description	Yêu cầu màn hình dùng tần số quét bạn chọn bên dưới mỗi khi một màn hình của Messenger mở ra, chẳng hạn 60 Hz để tiết kiệm pin hoặc mức nhanh nhất màn hình làm được để cuộn mượt hơn. Điện thoại vẫn có thể bỏ qua yêu cầu này, ví dụ khi ở chế độ tiết kiệm pin hoặc khi cài đặt độ mượt chuyển động của máy giới hạn tần số.
+note_music_clip.title	Độ dài đoạn nhạc của ghi chú
+note_music_clip.description	Đặt thời lượng bài hát trong ghi chú phát bao lâu: 30 giây, 60, 90 hoặc cả bài. Chọn độ dài bên dưới. Đoạn nhạc được kéo dài trên điện thoại này, vì Messenger chỉ gửi vị trí trong bài hát nơi đoạn nhạc bắt đầu, nên Messenger của người khác có thể vẫn phát 30 giây.
+note_music_clip_seconds	%1$s giây
+note_music_clip_full	Cả bài hát
+note_music_clip_picked	Bài hát trong ghi chú phát %1$s
+note_music_clip_help	30 giây là độ dài gốc của Messenger. Messenger chỉ gửi vị trí trong bài hát nơi đoạn nhạc bắt đầu, nên Messenger của người khác có thể vẫn phát 30 giây của một đoạn nhạc dài hơn.

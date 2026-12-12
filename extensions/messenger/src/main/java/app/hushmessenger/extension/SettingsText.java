@@ -459,6 +459,10 @@ final class SettingsText {
         ENGLISH.put("see_through_tab_bar_clear", "Most see-through");
         ENGLISH.put("see_through_tab_bar_picked", "%1$s shows once Messenger restarts");
         ENGLISH.put("see_through_tab_bar_help", "Frosted blurs your chats behind the bar on Android 12 and newer, and Most see-through lets the most of them through.");
+        ENGLISH.put("note_music_clip_seconds", "%1$s seconds");
+        ENGLISH.put("note_music_clip_full", "Full song");
+        ENGLISH.put("note_music_clip_picked", "Note songs play %1$s");
+        ENGLISH.put("note_music_clip_help", "30 seconds is Messenger's own. Messenger sends only where in the song the clip starts, so other people's Messenger may still play 30 seconds of a longer clip.");
         ENGLISH.put("story_row_size_picked", "The stories row shows at %1$s");
         ENGLISH.put("story_row_size_help", "%1$s is closest to Messenger's own size and %2$s is the smallest.");
         ENGLISH.put("thin_story_rings_picked", "Story rings show at %1$s");

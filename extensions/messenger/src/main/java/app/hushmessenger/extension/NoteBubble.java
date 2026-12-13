@@ -82,6 +82,7 @@ public final class NoteBubble {
     private static final long SEARCH_EVERY_MS = 400;
     private static final int SEARCH_LIMIT = 4000;
     private static final String BUTTON_TAG = "hush_note_bubble_button";
+    private static final String STICKER_TAG = "hush_note_sticker_button";
 
     private NoteBubble() {
     }
@@ -112,7 +113,8 @@ public final class NoteBubble {
         try {
             if (model == null || !Settings.noteBubble()) return;
             int[] colors = savedColors();
-            if (colors == null) {
+            boolean stickers = NoteSticker.any();
+            if (colors == null && !stickers) {
                 failed("no colors are saved, open the bubble editor and tap Save");
                 return;
             }
@@ -123,10 +125,13 @@ public final class NoteBubble {
                 return;
             }
             ClassLoader loader = model.getClass().getClassLoader();
-            Object style = newStyle(loader, colors);
             Object current = slot.get(model);
-            slot.set(model, withStyle(loader, current, style));
-            record("Attached to the last note: " + NoteBubbleStyle.formatColors(colors) + " at " + now()
+            Object presentation = current;
+            if (colors != null) presentation = withStyle(loader, current, newStyle(loader, colors));
+            if (stickers) presentation = withStickers(loader, presentation);
+            slot.set(model, presentation);
+            record("Attached to the last note: " + (colors == null ? "no colors" : NoteBubbleStyle.formatColors(colors))
+                + (stickers ? " and stickers" : "") + " at " + now()
                 + (current == null ? " (the note had no presentation of its own; Messenger's defaults were used where it has them; "
                     + "the other presentation fields are " + presentationFields(loader) + ")"
                     : " (kept the note's own presentation settings)"));
@@ -223,6 +228,30 @@ public final class NoteBubble {
             if (made != null) return made;
         }
         return constructor.newInstance(args);
+    }
+
+    /** A copy of the presentation with the saved stickers in its small and standard decoration slots. */
+    private static Object withStickers(ClassLoader loader, Object current) throws ReflectiveOperationException {
+        Class<?> type = Class.forName(PRESENTATION_CLASS, false, loader);
+        // Messenger's send code reads the bubble style without a null check, so a presentation always carries one.
+        if (current == null) {
+            Class<?> styleType = Class.forName(STYLE_CLASS, false, loader);
+            Object plain = styleType.getConstructor(Integer.class, Integer.class, List.class)
+                .newInstance(null, null, Collections.emptyList());
+            current = withStyle(loader, null, plain);
+        }
+        Object[] stickers = NoteSticker.decorations(loader);
+        for (Constructor<?> candidate : type.getConstructors()) {
+            Class<?>[] params = candidate.getParameterTypes();
+            if (params.length != 6 || !params[0].getName().equals(STYLE_CLASS)) continue;
+            Object[] args = new Object[6];
+            for (int i = 0; i < 6; i++) args[i] = read(current, "A0" + i);
+            // A02 is the small decoration and A03 the standard one.
+            if (stickers[0] != null) args[2] = stickers[0];
+            if (stickers[1] != null) args[3] = stickers[1];
+            return candidate.newInstance(args);
+        }
+        throw new NoSuchMethodException(PRESENTATION_CLASS + " constructor");
     }
 
     /**
@@ -406,12 +435,29 @@ public final class NoteBubble {
             int size = Math.round(BUTTON_SIZE_DP * density);
             host.addView(button, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START));
             button.setElevation(8 * density);
+            // The sticker button: one more disc, one step after the Aa button.
+            TextView sticker = new TextView(activity);
+            sticker.setTag(STICKER_TAG);
+            sticker.setText("\u2605");
+            sticker.setTextColor(0xFFFFFFFF);
+            sticker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            sticker.setGravity(Gravity.CENTER);
+            sticker.setIncludeFontPadding(false);
+            sticker.setBackground(disc.getConstantState().newDrawable());
+            sticker.setContentDescription("Edit note stickers");
+            sticker.setOnClickListener(clicked -> NoteSticker.open(activity));
+            host.addView(sticker, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START));
+            sticker.setElevation(8 * density);
             Anchor anchor = new Anchor();
             // The button belongs to the New note screen: it hides while another screen sits over it, follows the row when
             // the keyboard or a longer note moves it, and goes with the screen.
             ViewTreeObserver.OnPreDrawListener follow = () -> {
                 button.setVisibility(onTop(host, root, button) ? View.VISIBLE : View.GONE);
                 place(host, root, button, anchor, density);
+                sticker.setVisibility(button.getVisibility());
+                float x = button.getTranslationX() + ROW_STEP_DP * density;
+                if (sticker.getTranslationX() != x) sticker.setTranslationX(x);
+                if (sticker.getTranslationY() != button.getTranslationY()) sticker.setTranslationY(button.getTranslationY());
                 return true;
             };
             host.getViewTreeObserver().addOnPreDrawListener(follow);
@@ -420,6 +466,7 @@ public final class NoteBubble {
 
                 @Override public void onViewDetachedFromWindow(View view) {
                     host.removeView(button);
+                    host.removeView(sticker);
                     if (host.getViewTreeObserver().isAlive()) host.getViewTreeObserver().removeOnPreDrawListener(follow);
                     root.removeOnAttachStateChangeListener(this);
                 }
@@ -514,7 +561,7 @@ public final class NoteBubble {
         if (branch.getParent() != host) return true;
         for (int i = host.indexOfChild(branch) + 1; i < host.getChildCount(); i++) {
             View above = host.getChildAt(i);
-            if (above != button && above.getVisibility() == View.VISIBLE) return false;
+            if (above != button && !STICKER_TAG.equals(above.getTag()) && above.getVisibility() == View.VISIBLE) return false;
         }
         return true;
     }

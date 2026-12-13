@@ -289,6 +289,7 @@ internal val PROFILE_347617503 = ControlProfile(
             "LX/4ap;->draw(Landroid/graphics/Canvas;)V",
             "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment\$createNote\$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;",
             "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment;->onViewCreated(Landroid/view/View;Landroid/os/Bundle;)V",
+            "Lcom/facebook/presence/note/graphql/mutator/GraphQLNotesMutator;->A00(Lcom/facebook/analytics/structuredlogger/enums/MsgrNoteEntryPoint;LX/Ld0;Lcom/facebook/presence/note/settings/model/NotesAudienceControlType;Ljava/lang/String;Ljava/lang/String;LX/5Bx;)Ljava/lang/Object;",
         ),
         "nearby_scans" to setOf(
             "LX/34A;->A03(Z)Ljava/util/ArrayList;",

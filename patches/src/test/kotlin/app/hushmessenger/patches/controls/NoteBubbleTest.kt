@@ -40,6 +40,20 @@ private fun nbDraw(id: String = SYNTHETIC_NOTE_BUBBLE, body: String = NB_DRAW_BO
 private fun nbScreen(id: String = SYNTHETIC_NOTE_BUBBLE_SCREEN, flags: Int = AccessFlags.PUBLIC.value) =
     fixtureMethod(id, "return-void", 4, flags)
 
+private const val NB_MUTATOR = "Lcom/facebook/presence/note/graphql/mutator/GraphQLNotesMutator;"
+internal const val SYNTHETIC_NOTE_BUBBLE_ASSET = "$NB_MUTATOR->A00()V"
+
+private const val NB_ASSET_BODY = """
+    const-string v8, "rotation"
+    invoke-virtual {v10, v8, v14}, Lcom/facebook/graphql/calls/GraphQlCallInput;->A0D(Ljava/lang/String;Ljava/lang/Double;)V
+    iget-object v11, v11, Lcom/facebook/presence/note/presentation/models/NotePresentationDecoration;->A07:Ljava/lang/Integer;
+    return-void
+"""
+
+private fun nbAsset() = fixtureMethod(SYNTHETIC_NOTE_BUBBLE_ASSET, NB_ASSET_BODY, 16)
+
+private fun nbMutator() = fixtureClass(NB_MUTATOR, listOf(nbAsset()))
+
 private fun nbStyleField(type: String) =
     ImmutableField(type, "A0C", NB_STYLE, AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, null, null, null)
 
@@ -49,14 +63,15 @@ private fun nbDrawable(draw: MutableMethod = nbDraw(), superclass: String = "Lan
 
 /** The hooks as the stock build writes them: the bubble drawable's draw, the New note screen's onViewCreated and the send call. */
 internal fun noteBubbleFixture(): List<MutableClass> =
-    listOf(nbDrawable(), fixtureClass(NB_SCREEN, listOf(nbScreen())), fixtureClass(NB_TASK, listOf(nbPost())))
+    listOf(nbDrawable(), fixtureClass(NB_SCREEN, listOf(nbScreen())), fixtureClass(NB_TASK, listOf(nbPost())), nbMutator())
 
 class NoteBubbleTest {
     private fun ids(classes: List<MutableClass>) =
         mirroredControls(classes).getValue(NOTE_BUBBLE).map { it.hookId() }.toSet()
 
     @Test fun theFinderAndItsMirrorTakeTheStockHooks() {
-        assertEquals(setOf(SYNTHETIC_NOTE_BUBBLE, SYNTHETIC_NOTE_BUBBLE_SCREEN, SYNTHETIC_NOTE_BUBBLE_POST), ids(noteBubbleFixture()))
+        assertEquals(setOf(SYNTHETIC_NOTE_BUBBLE, SYNTHETIC_NOTE_BUBBLE_SCREEN, SYNTHETIC_NOTE_BUBBLE_POST, SYNTHETIC_NOTE_BUBBLE_ASSET),
+            ids(noteBubbleFixture()))
     }
 
     @Test fun aDrawableWithoutTheStyleIsNotTheBubble() {
@@ -98,6 +113,15 @@ class NoteBubbleTest {
         val code = post.implementation!!.instructions.toList()
         val at = code.indexOfFirst { it.opcode == Opcode.INVOKE_INTERFACE_RANGE }
         assertEquals("Lapp/hushmessenger/extension/NoteBubble;->onPost(Ljava/lang/Object;)V",
+            (code[at - 1] as ReferenceInstruction).reference.toString())
+    }
+
+    @Test fun theStickerHookGoesBeforeTheDecorationRegisterIsReused() {
+        val asset = nbAsset()
+        injectControl(NOTE_BUBBLE, mapOf(NOTE_BUBBLE to listOf(asset)))
+        val code = asset.implementation!!.instructions.toList()
+        val at = code.indexOfFirst { it.opcode == Opcode.IGET_OBJECT }
+        assertEquals("Lapp/hushmessenger/extension/NoteSticker;->onAsset(Ljava/lang/Object;Ljava/lang/Object;)V",
             (code[at - 1] as ReferenceInstruction).reference.toString())
     }
 

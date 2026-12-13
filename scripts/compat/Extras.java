@@ -1201,6 +1201,7 @@ final class Extras {
         var draws = new ArrayList<Method>();
         var screens = new ArrayList<Method>();
         var posts = new ArrayList<Method>();
+        var assets = new ArrayList<Method>();
         for (var cls : classes) {
             boolean bubble = "Landroid/graphics/drawable/Drawable;".equals(cls.getSuperclass());
             boolean styled = false;
@@ -1210,6 +1211,7 @@ final class Extras {
             for (var method : cls.getMethods()) {
                 if (method.getImplementation() == null) continue;
                 if (isBubblePost(method, instructions(method))) posts.add(method);
+                if (isStickerSite(method, instructions(method))) assets.add(method);
                 if (AccessFlags.STATIC.isSet(method.getAccessFlags())) continue;
                 var types = method.getParameterTypes().stream().map(Object::toString).toList();
                 if (styled && "draw".equals(method.getName()) && "V".equals(method.getReturnType())
@@ -1223,11 +1225,29 @@ final class Extras {
                 }
             }
         }
-        if (draws.size() != 1 || screens.size() != 1 || posts.size() != 1) return new ArrayList<>();
+        if (draws.size() != 1 || screens.size() != 1 || posts.size() != 1 || assets.size() != 1) return new ArrayList<>();
         var found = new ArrayList<Method>(draws);
         found.addAll(screens);
         found.addAll(posts);
+        found.addAll(assets);
         return found;
+    }
+
+    /** Mirrors stickerSite in NoteBubble.kt, apart from the register and jump checks. */
+    private static boolean isStickerSite(Method method, java.util.List<? extends com.android.tools.smali.dexlib2.iface.instruction.Instruction> code) {
+        if (!"Lcom/facebook/presence/note/graphql/mutator/GraphQLNotesMutator;".equals(method.getDefiningClass())) return false;
+        int sites = 0;
+        for (int i = 1; i < code.size() - 1; i++) {
+            if (code.get(i - 1) instanceof ReferenceInstruction name
+                && name.getReference() instanceof com.android.tools.smali.dexlib2.iface.reference.StringReference s
+                && "rotation".equals(s.getString())
+                && code.get(i) instanceof ReferenceInstruction put && put.getReference() instanceof MethodReference m
+                && "A0D".equals(m.getName())
+                && code.get(i + 1) instanceof ReferenceInstruction read
+                && read.getReference() instanceof com.android.tools.smali.dexlib2.iface.reference.FieldReference f
+                && "Lcom/facebook/presence/note/presentation/models/NotePresentationDecoration;".equals(f.getDefiningClass())) sites++;
+        }
+        return sites == 1;
     }
 
     /** Whether the method calls Canvas.drawPath. Mirrors drawsPaths in NoteBubble.kt. */

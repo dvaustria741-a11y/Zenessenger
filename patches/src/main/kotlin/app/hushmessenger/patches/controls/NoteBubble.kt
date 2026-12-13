@@ -7,11 +7,14 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 
@@ -27,6 +30,9 @@ import org.w3c.dom.Element
  * model. Right before it, NoteBubble.onPost swaps the picked bubble into the model. The call is found by shape, and it is
  * left alone when it is a jump target, because the hook inserts code in front of it. Names below were read from
  * 588.1.0.66.98's dex.
+ *
+ * A fourth is for stickers: the GraphQL mutator leaves a decoration's emoji and size out, so right after it puts
+ * "rotation" into the asset's input, NoteSticker.onAsset gets the input and the decoration.
  */
 internal const val NOTE_BUBBLE = "note_bubble"
 
@@ -41,6 +47,10 @@ private const val BUBBLE_POST_CALL = "$BUBBLE_EXTENSION->onPost(Ljava/lang/Objec
 private const val CREATE_NOTE_TASK = "Lcom/facebook/presence/note/ui/creation/NotesCreationFragment\$createNote\$2;"
 private const val NOTE_MODEL_FIELD = "\$noteMutatorModel"
 private const val NOTES_REPOSITORY = "Lcom/facebook/presence/note/repository/NotesRepository;"
+
+private const val STICKER_CALL = "Lapp/hushmessenger/extension/NoteSticker;->onAsset(Ljava/lang/Object;Ljava/lang/Object;)V"
+private const val GRAPHQL_MUTATOR = "Lcom/facebook/presence/note/graphql/mutator/GraphQLNotesMutator;"
+private const val DECORATION_TYPE = "Lcom/facebook/presence/note/presentation/models/NotePresentationDecoration;"
 
 private fun bubbleRefuse(method: Method, why: String): Nothing =
     throw PatchException("Messenger controls: $NOTE_BUBBLE $why in ${method.hookId()} no longer matches the tested build")
@@ -82,20 +92,41 @@ private fun Method.bubblePostSite(): Pair<Int, Int>? {
     return at to (code[at] as RegisterRangeInstruction).startRegister + 2
 }
 
+/**
+ * Where the sticker hook goes, with the registers holding the asset's input and its decoration: right after the "rotation"
+ * put, in front of the next read from the decoration, which may reuse its register. Null unless there is exactly one.
+ */
+private fun Method.stickerSite(): Triple<Int, Int, Int>? {
+    if (definingClass != GRAPHQL_MUTATOR) return null
+    val code = implementation?.instructions?.toList() ?: return null
+    val at = (1 until code.size - 1).filter { index ->
+        val name = (code[index - 1] as? ReferenceInstruction)?.reference as? StringReference
+        val put = (code[index] as? ReferenceInstruction)?.reference as? MethodReference
+        name?.string == "rotation" && put?.name == "A0D" && code[index + 1].fieldRef()?.definingClass == DECORATION_TYPE
+    }.singleOrNull() ?: return null
+    val input = (code[at] as? FiveRegisterInstruction)?.registerC ?: return null
+    val decoration = (code[at + 1] as? TwoRegisterInstruction)?.registerB ?: return null
+    if (input > 15 || decoration > 15 || at + 1 in jumpTargets()) return null
+    return Triple(at + 1, input, decoration)
+}
+
 /** The methods NOTE_BUBBLE hooks, by their shape on the stock builds. scripts/compat/Extras.java's noteBubble mirrors it. */
 internal fun findNoteBubble(classes: Iterable<ClassDef>): List<Method> {
     val draws = mutableListOf<Method>()
     val screens = mutableListOf<Method>()
     val posts = mutableListOf<Method>()
+    val assets = mutableListOf<Method>()
     for (cls in classes) {
         val bubble = cls.superclass == DRAWABLE_TYPE && cls.fields.any { it.type == BUBBLE_STYLE_TYPE }
         for (method in cls.methods) {
             if (bubble && method.isBubbleDraw() && method.drawsPaths()) draws += method
             if (method.isNoteScreenCreated()) screens += method
             if (method.bubblePostSite() != null) posts += method
+            if (method.stickerSite() != null) assets += method
         }
     }
-    return if (draws.size == 1 && screens.size == 1 && posts.size == 1) draws + screens + posts else emptyList()
+    return if (draws.size == 1 && screens.size == 1 && posts.size == 1 && assets.size == 1) draws + screens + posts + assets
+    else emptyList()
 }
 
 /** Checks a hook's stock shape before anything is changed, and refuses a shape it doesn't know. */
@@ -103,6 +134,7 @@ internal fun MutableMethod.validateNoteBubble() {
     when {
         isNoteScreenCreated() -> Unit
         bubblePostSite() != null -> Unit
+        stickerSite() != null -> Unit
         isBubbleDraw() && drawsPaths() -> Unit
         else -> bubbleRefuse(this, "shape")
     }
@@ -114,6 +146,11 @@ internal fun MutableMethod.injectNoteBubble() {
     val post = bubblePostSite()
     if (post != null) {
         addInstructions(post.first, "invoke-static/range {v${post.second} .. v${post.second}}, $BUBBLE_POST_CALL")
+        return
+    }
+    val asset = stickerSite()
+    if (asset != null) {
+        addInstructions(asset.first, "invoke-static {v${asset.second}, v${asset.third}}, $STICKER_CALL")
         return
     }
     if (isNoteScreenCreated()) addInstructions(0, "invoke-static/range {p1 .. p1}, $BUBBLE_SCREEN_CALL")
